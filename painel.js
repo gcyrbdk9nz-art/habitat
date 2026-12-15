@@ -32,8 +32,8 @@ const css=`
 .pn-g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pn .card h3{margin:0 0 2px;font-size:15px}.pn .card .hint{display:block;margin-bottom:10px}
 .pn-bar{margin:0 0 12px}.pn-bar:last-child{margin-bottom:0}
-.pn-bl{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-bottom:4px}
-.pn-bl b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pn-bl span{color:var(--mut);white-space:nowrap}
+.pn-bl{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:12.5px;margin-bottom:4px}
+.pn-bl b{font-weight:600;min-width:0;line-height:1.3}.pn-bl span{color:var(--mut);white-space:nowrap}
 .pn-tk{position:relative;height:12px;border-radius:6px;background:#edf1f5;overflow:visible}
 .pn-fl{position:absolute;left:0;top:0;bottom:0;border-radius:6px;animation:pnGrow .9s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
 .pn-fl.g{background:var(--g)}.pn-fl.y{background:var(--y)}.pn-fl.r{background:var(--r)}.pn-fl.n{background:var(--n)}.pn-fl.a{background:var(--ac)}
@@ -46,7 +46,7 @@ const css=`
 .pn-tip{position:absolute;pointer-events:none;background:#1f2933;color:#fff;font-size:11.5px;border-radius:8px;padding:6px 8px;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:3}
 .pn-ls{list-style:none;margin:0;padding:0}
 .pn-ls li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--ln)}.pn-ls li:last-child{border:0}
-.pn-ls .d{color:var(--mut);font-size:11.5px;min-width:44px}.pn-ls .t{flex:1;min-width:0}.pn-ls .t b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pn-ls .t span{color:var(--mut);font-size:11.5px}.pn-ls .v{font-weight:700;white-space:nowrap}
+.pn-ls .d{color:var(--mut);font-size:11.5px;min-width:44px}.pn-ls .t{flex:1;min-width:0}.pn-ls .t b{display:block;font-size:13px}.pn-ls .t span{color:var(--mut);font-size:11.5px}.pn-ls .v{font-weight:700;white-space:nowrap}
 .pn-ph{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .pn-ph button{position:relative;padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;background:#e9edf2;cursor:pointer}
 .pn-ph img{width:100%;height:100%;object-fit:cover;display:block}
