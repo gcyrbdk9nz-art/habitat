@@ -178,7 +178,7 @@ async function recarimbar(f){
 async function persist(force){
  if(!REAL()){S.persistNote='';return}
  const snap={v:3,loadedAt:S.loadedAt,src:S.src,prog:PROG,tipos:TIPOS,obras:OBRAS,att:ATT,lanc:LANC,oc:OC,melh:MELH,peas:PEAS,ff:FF,cart:CART,saps:SAPS,
-  fot:FOT.map(f=>({id:f.id,obra:f.obra,etapa:f.etapa,data:f.data,hora:f.hora,ts:f.ts,legenda:f.legenda,nota:f.nota,lat:f.lat,lon:f.lon,acc:f.acc,end:f.end,fonte:f.fonte,carimbo:f.carimbo,env:f.env,app:f.app,lanc:f.lanc,
+  fot:FOT.map(f=>({id:f.id,obra:f.obra,etapa:f.etapa,data:f.data,hora:f.hora,ts:f.ts,legenda:f.legenda,nota:f.nota,lat:f.lat,lon:f.lon,acc:f.acc,end:f.end,fonte:f.fonte,carimbo:f.carimbo,env:f.env,app:f.app,lanc:f.lanc,mini:f.mini,_de:f._de,
    file:f.file||(f.src&&f.src.startsWith('data:')?null:undefined),srcData:f.file?undefined:(f.src&&f.src.startsWith('data:')?f.src:undefined),thumb:f.thumb,base:f.base}))};
  S.persistNote='';
  try{await STORE.save('dados',snap,force)}catch(e){S.persistNote='Não foi possível gravar os dados no aparelho: '+(e&&e.message||e)}
@@ -505,7 +505,7 @@ function abrirEnviar(obra){
  hxModal(`<h2>📤 Enviar relatório</h2><p class="mut">Gera um <b>.zip</b> com as fotos carimbadas e a <b>planilha</b> (fotos e anotações, despesas, obras e PEA). A planilha também vai dentro do .zip.</p>
  <div class="hx-f"><label class="w2">Obras<select id="en_ob" onchange="contarEnvio()"><option value="">Todas as obras</option>${ops}</select></label>
  <label class="w2">Período das fotos<select id="en_per" onchange="contarEnvio()"><option value="nao">Só fotos ainda não enviadas</option><option value="hoje">Fotos de hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="todas">Todas as fotos</option></select></label>
- <label class="w2">E-mail do destinatário (opcional, para colar)<input id="en_mail" type="email" inputmode="email" value="${esc(env.email||'')}" placeholder="nome@empresa.com.br" oninput="localStorage.setItem('hab_envio',JSON.stringify({email:this.value}))"></label></div>
+ <label class="w2">E-mail do destinatário (opcional, para colar)<input id="en_mail" type="email" inputmode="email" value="${esc(env.email||'')}" placeholder="nome@empresa.com.br" oninput="setEnvCfg({email:this.value})"></label></div>
  <div class="hx-cnt" id="en_cnt"></div>
  <div class="hx-sh"><button class="btn hx-wa" onclick="enviar('share')">📲 WhatsApp / E-mail / Teams…</button><button class="btn sec" onclick="enviar('zip')">⬇ Baixar .zip</button><button class="btn sec" onclick="enviar('xlsx')">⬇ Só a planilha</button></div>
  <div class="mut" style="font-size:11.5px;margin-top:8px">No iPhone abre a folha de compartilhar: escolha WhatsApp ou Mail/Outlook. Se o app de e-mail não anexar a planilha, ela está dentro do .zip.</div>`);
