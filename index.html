@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f353a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Habitat">
+<title>Habitat</title>
+<style>
+:root{--ink:#1c2433;--mut:#5d6773;--lime:#8cc63f}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);font-size:14px;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(135deg,#c4cacf 0%,#b9c8b0 48%,#a3d067 100%) fixed;background-color:#b9c8b0}
+header{flex:none;z-index:30;background:linear-gradient(100deg,rgba(38,42,46,.96) 0%,rgba(56,62,60,.92) 55%,rgba(88,106,64,.90) 100%);color:#fff;border-bottom:3px solid var(--lime);display:flex;align-items:center;gap:18px;padding:8px 20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px;cursor:pointer}
+.brand img{height:38px;display:block;border-radius:4px}
+.brand b{font-size:19px;letter-spacing:.6px;display:block;line-height:1.1}
+.brand small{opacity:.8;font-size:11.5px;display:block}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.tabh{background:transparent;border:0;color:#d5dbd2;font:inherit;font-weight:600;padding:9px 14px;border-radius:8px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabh:hover{background:rgba(255,255,255,.1);color:#fff}
+.tabh.on{color:#fff;background:rgba(255,255,255,.14);border-bottom-color:var(--lime)}
+#home{flex:1;overflow:auto;padding:26px 20px 40px}
+.wrap{max-width:1080px;margin:0 auto}
+h2{margin:0 0 4px;font-size:22px}
+.sub{color:#3b4650;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:rgba(255,255,255,.66);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.75);box-shadow:0 2px 14px rgba(38,48,40,.10);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px;border-top:5px solid #2f353a;cursor:pointer;transition:.15s;text-align:left;font:inherit;color:inherit}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(38,48,40,.18)}
+.card .ic{font-size:36px;line-height:1}
+.card h3{margin:4px 0 0;font-size:18px}
+.card p{margin:0;color:#46515c}
+.card ul{margin:6px 0 0;padding-left:18px;color:#46515c;font-size:13px}
+.card .go{margin-top:auto;padding-top:10px;font-weight:700;color:#2f353a}
+.card.soon{border-top-color:#9aa5ad;border-style:dashed;border-top-style:solid;cursor:default;background:rgba(255,255,255,.38);align-items:center;justify-content:center;text-align:center;min-height:200px;color:#52606b}
+.card.soon:hover{transform:none;box-shadow:0 2px 14px rgba(38,48,40,.10)}
+.foot{margin-top:26px;color:#3b4650;font-size:12px}
+#modview{flex:1;min-height:0;position:relative;display:none;background:#e9edf0}
+#modview iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#loading{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:linear-gradient(135deg,#c4cacf,#a3d067);z-index:5;text-align:center;padding:20px;font-weight:600}
+.spin{width:34px;height:34px;border:4px solid rgba(47,53,58,.25);border-top-color:#2f353a;border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:760px){nav{margin-left:0;width:100%}}
+#espb{position:fixed;right:22px;bottom:22px;width:58px;height:58px;border-radius:50%;z-index:60;cursor:grab;border:3px solid var(--lime);background:linear-gradient(135deg,#2a2f33,#4a5a3a);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:none;user-select:none}
+#espb:hover{filter:brightness(1.15)}#espb small{position:absolute;bottom:-17px;font-size:10px;color:#1c2433;font-weight:700;white-space:nowrap;text-shadow:0 0 4px #fff}
+#espp{position:fixed;z-index:61;width:390px;max-width:calc(100vw - 20px);height:min(560px,calc(100vh - 110px));display:none;flex-direction:column;background:rgba(255,255,255,.97);border:1px solid #cfd6cc;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);overflow:hidden}
+#espp .eh{background:linear-gradient(100deg,#262a2e,#586a40);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px;border-bottom:3px solid var(--lime)}
+#espp .eh b{flex:1}#espp .eh button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer;padding:2px 6px;border-radius:6px}#espp .eh button:hover{background:rgba(255,255,255,.2)}
+#espc{flex:1;overflow:auto;padding:10px 12px;font-size:13px;line-height:1.45}
+#espc ul{margin:4px 0 4px 0;padding-left:18px}#espc a{color:#0b5cad;cursor:pointer;text-decoration:underline}
+.eres{background:#f1f5ec;border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.eq{background:#2f353a;color:#fff;border-radius:10px;padding:6px 10px;margin:8px 0 4px auto;width:fit-content;max-width:90%}
+.ea{background:#f3f4f6;border-radius:10px;padding:8px 10px;margin:4px 0}
+.ech{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px;border-top:1px solid #e5e8e2}
+.ech span{border:1px solid #b9c4ad;background:#f7faf3;border-radius:99px;padding:4px 10px;font-size:12px;cursor:pointer}.ech span:hover{background:#e2efd0}
+.efo{display:flex;gap:6px;padding:8px 12px;border-top:1px solid #e5e8e2}
+.efo input{flex:1;border:1px solid #c5ccd2;border-radius:8px;padding:7px 9px;font:inherit}
+.efo button,.ecp{border:0;border-radius:8px;background:#2f353a;color:#fff;padding:7px 12px;font:inherit;cursor:pointer}
+.ecp{background:#e9eee3;color:#1c2433;border:1px solid #b9c4ad;margin:0 12px 8px;font-size:12px}
+.enote{font-size:11px;color:#5d6773;padding:0 12px 6px}
+.gchip{margin-left:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.gchip.ok{background:rgba(140,198,63,.28);border-color:#8cc63f}.gchip.warn{background:rgba(255,193,7,.25);border-color:#ffc107}.gchip.off{opacity:.7;cursor:default}
+header{padding-top:max(8px,env(safe-area-inset-top))!important}
+#modview{height:auto}
+</style>
+
+<style id="v2">
+:root{--g:#8cc63f;--gd:#5a8a1f;--ink:#1c2433;--mut:#5d6773;--line:#dfe5da}
+body{background:#eef2ec;background-image:radial-gradient(1200px 500px at 85% -10%,rgba(140,198,63,.28),transparent 60%),radial-gradient(900px 400px at -10% 110%,rgba(38,42,46,.10),transparent 60%);background-attachment:fixed}
+header{gap:14px;padding:8px 18px;border-bottom:0;background:linear-gradient(100deg,rgba(28,32,36,.97),rgba(44,52,46,.95) 60%,rgba(70,96,44,.93));box-shadow:0 2px 18px rgba(0,0,0,.25);position:relative;flex-wrap:nowrap}
+header:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--g),transparent);opacity:.8}
+.brand b{font-size:17px;letter-spacing:1.4px}
+.crumb{display:flex;align-items:center;gap:8px;color:#c6d0c0;font-size:13px;margin-left:6px;white-space:nowrap}.crumb b{color:#fff;font-weight:700}.crumb i{opacity:.5;font-style:normal}
+nav{margin-left:auto;gap:2px;background:rgba(255,255,255,.07);border-radius:12px;padding:3px;flex-wrap:nowrap}
+.tabh{padding:7px 12px;border-radius:9px;border-bottom:0;font-size:13px;font-weight:600}
+.tabh.on{background:var(--g);color:#16200c}
+.tabh.tut{margin-left:4px;background:rgba(255,255,255,.12);color:#fff}.tabh.tut:hover{background:rgba(255,255,255,.22)}
+.hact{display:flex;align-items:center;gap:8px}
+.hbtn{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:99px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}.hbtn:hover{background:rgba(255,255,255,.2)}.hbtn.on{background:var(--g);color:#16200c;border-color:var(--g)}
+.gchip{margin-left:0;font-size:12px;padding:6px 11px}
+#espb{display:none!important}
+#home{padding:30px 22px 50px}.wrap{max-width:1120px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+.hero h1{margin:0;font-size:34px;letter-spacing:-.5px}.hero p{margin:6px 0 0;color:#46515c;font-size:15px;max-width:560px}
+.cta{border:0;border-radius:14px;padding:12px 18px;background:linear-gradient(135deg,#2a2f33,#4a5a3a);color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 22px rgba(38,48,40,.28);display:flex;align-items:center;gap:10px}.cta:hover{transform:translateY(-2px)}.cta small{opacity:.75;font-weight:500}
+#resume{margin-bottom:16px}
+.rs{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer;width:fit-content;max-width:100%}.rs:hover{border-color:var(--g)}.rs span{color:var(--mut);font-size:13px}.rs b{font-size:14px}
+.grid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.card{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid var(--line);border-top:1px solid var(--line);border-radius:20px;padding:22px;gap:10px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(38,48,40,.07);position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;right:-60px;top:-60px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(140,198,63,.22),transparent 70%)}
+.card:hover{transform:translateY(-4px);box-shadow:0 14px 38px rgba(38,48,40,.16);border-color:#c3d9a1}
+.card .ic{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#eef6e2,#d9ecb9);display:flex;align-items:center;justify-content:center;font-size:30px}
+.card h3{font-size:20px;margin:6px 0 0}.card ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}.card li{position:relative;padding-left:20px;font-size:13.5px;color:#46515c}.card li:before{content:"✓";position:absolute;left:0;color:var(--gd);font-weight:800}
+.card .go{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:14px;font-weight:800;color:#2f353a}.card .go kbd{font-size:11px;font-weight:600;background:#eef1ec;border:1px solid #d5dccf;border-radius:6px;padding:2px 7px;color:var(--mut)}
+.card.soon{background:rgba(255,255,255,.5);border-style:dashed;min-height:0}
+.how{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.how div{background:rgba(255,255,255,.7);border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:13.5px;color:#3b4650}.how b{display:flex;align-items:center;gap:8px;color:var(--ink);margin-bottom:4px}.how em{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--g);color:#16200c;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+#loading{background:linear-gradient(135deg,#eef2ec,#dfeacb)}
+.lbar{width:260px;height:6px;border-radius:9px;background:rgba(47,53,58,.15);overflow:hidden}.lbar i{display:block;height:100%;width:40%;border-radius:9px;background:var(--g);animation:lb 1.3s ease-in-out infinite}@keyframes lb{0%{margin-left:-40%}100%{margin-left:100%}}
+#espp{top:62px;border-radius:16px}
+/* tutorial */
+#tour{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(18,24,16,.55);backdrop-filter:blur(5px);padding:16px}#tour.on{display:flex}
+.tb{background:#fff;border-radius:22px;width:min(760px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.tt{display:flex;align-items:center;gap:10px;padding:14px 18px;background:linear-gradient(100deg,#262a2e,#586a40);color:#fff}.tt b{flex:1}.tt button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+.tbody{padding:22px 26px;overflow:auto;min-height:280px;animation:tin .25s}@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.tbody .big{font-size:44px;line-height:1}.tbody h3{margin:8px 0 6px;font-size:22px}.tbody p{color:#3b4650;line-height:1.55;margin:6px 0}
+.tbody ul{padding-left:0;list-style:none;display:grid;gap:8px;margin:10px 0}.tbody li{background:#f3f6ef;border-radius:12px;padding:9px 12px;font-size:13.5px;color:#2d3742}.tbody li b{color:#1c2433}
+.tbody kbd{background:#fff;border:1px solid #cfd6cc;border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:12px}
+.tbody .tip{background:#fff8e1;border:1px solid #f1dd9b;border-radius:12px;padding:9px 12px;font-size:13px;color:#5a4a10;margin-top:10px}
+.tbody .goto{margin-top:12px;border:0;border-radius:10px;background:#2f353a;color:#fff;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer}
+.tf{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line);background:#fafbf8}.dots{display:flex;gap:6px;flex:1}.dots i{width:9px;height:9px;border-radius:50%;background:#cfd6cc;cursor:pointer}.dots i.on{background:var(--g);width:22px;border-radius:9px}
+.tf button{border:1px solid #c5ccd2;background:#fff;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer}.tf .nx{background:#2f353a;color:#fff;border-color:#2f353a}.tf label{font-size:12px;color:var(--mut);display:flex;gap:5px;align-items:center}
+@media(max-width:980px){.crumb,.hbtn span{display:none}.brand small{display:none}.tabh{padding:7px 9px}}
+@media(max-width:700px){header{flex-wrap:wrap}nav{width:100%;overflow:auto}.hact{margin-left:auto}}
+</style>
+<style id="app-mob">
+@media(max-width:760px){
+ header{gap:8px!important;padding:6px 10px!important;padding-top:max(6px,env(safe-area-inset-top))!important;flex-wrap:nowrap!important}
+ .brand{gap:8px!important}.brand img{height:30px!important}.brand small{display:none!important}.brand b{font-size:15px!important}
+ .crumb{display:none!important}
+ nav{margin-left:auto!important;flex-wrap:nowrap!important;overflow-x:auto;gap:2px!important}
+ .tabh{padding:6px 8px!important;font-size:12.5px!important}
+ .tabh.tut{display:none!important}
+ .hact{margin:0!important}.hbtn{padding:6px 8px!important}.hbtn span{display:none!important}
+ #espb{display:none!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" onclick="show('home')" title="Voltar ao menu"><img src="icons/logo-64.png" alt="Habitat"><div><b>HABITAT</b><small>Obras, PEA, fotos e despesas</small></div></div>
+  <div class="crumb" id="crumb"><b>Menu</b></div>
+  <nav id="tabs" aria-label="Módulos"></nav>
+  <div class="hact"><button class="hbtn" id="espbtn" onclick="togEsp()" title="Perguntas sobre o módulo aberto">🎓 <span>Especialista</span></button></div>
+</header>
+<div id="home"><div class="wrap">
+  <section class="hero"><div><h1>Habitat</h1><p>Gestão das obras de reforma: orçamento PEA, fotos com GPS e anotações, notas e despesas abatendo do orçamento e relatório em planilha. Funciona offline; os dados ficam no aparelho.</p></div><button class="cta" onclick="openTour()">▶ Ver como funciona <small>tour guiado</small></button></section>
+  <div id="resume"></div>
+  <div class="grid" id="cards"></div>
+  <section class="how"><div><b><em>1</em> Abra Obras</b>Cadastre a obra e o orçamento oficial, ou importe o seu arquivo de dados.</div><div><b><em>2</em> Registre em campo</b>Fotos pela câmera (data, GPS e endereço na foto) com anotação; escaneie notas e faturas.</div><div><b><em>3</em> Envie</b>📤 Enviar gera o .zip com as fotos e a planilha, para WhatsApp ou e-mail.</div></section>
+  <div class="foot" id="foot">Para instalar: no iPhone, Safari › Compartilhar › Adicionar à Tela de Início. No Android, Chrome › ⋮ › Instalar app.</div>
+</div></div>
+<div id="modview"><div id="loading"><div class="spin"></div><div id="ltxt">Carregando módulo...</div><div class="lbar"><i></i></div></div></div>
+
+<div id="espb" title="Especialista do módulo aberto (arraste para mover)">🎓<small>Especialista</small></div>
+<div id="tour" role="dialog" aria-label="Como funciona"></div>
+<div id="espp"><div class="eh"><b id="espt">Especialista</b><button onclick="refEsp()" title="Atualizar com o que está na tela">↻</button><button onclick="togEsp(false)" title="Fechar">✕</button></div>
+<div id="espc"></div><div class="ech" id="espch"></div>
+<div class="efo"><input id="espi" placeholder="Pergunte sobre este módulo..." onkeydown="if(event.key==='Enter')sendEsp()"><button onclick="sendEsp()">Enviar</button></div>
+<button class="ecp" onclick="copCop()">📋 Copiar contexto + pergunta para o Copilot</button>
+<div class="enote">Responde por regras sobre os dados carregados — não é IA generativa. Para perguntas abertas, use o Copilot.</div></div>
+<script>
+const MODS=[
+ {id:'obras',ic:'🏗️',nome:'Obras',desc:'Programa PEA: orçamento, planejado × realizado, gastos por item, fotos e decisões.',itens:['Saldo do PEA: cada nota lançada já abate do orçamento','Acompanhamento com linha do tempo e % por obra','Fotos com GPS, anotações e relatório em planilha'],big:''},
+ {id:'campo',ic:'📷',nome:'Registro de campo',desc:'Atalho para fotos com GPS, anotações e notas/faturas de uma obra.',itens:['Foto pela câmera com data, GPS e endereço','Escanear nota ou fatura (lê valor, data, CNPJ)','Enviar .zip + planilha por WhatsApp ou e-mail'],big:'',alvo:'obras'}
+];
+const FR={},READY={};let CUR='home';
+const $=id=>document.getElementById(id);
+function build(){
+ $('tabs').innerHTML='<button class="tabh" data-id="home" onclick="show(\'home\')">🏠 Menu</button>'+MODS.filter(m=>!m.alvo).map(m=>`<button class="tabh" data-id="${m.id}" onclick="show('${m.id}')">${m.ic} ${m.nome}</button>`).join('')+'<button class="tabh tut" onclick="openTour()" title="Como o Habitat funciona (tecla ?)">❓ Tutorial</button>';
+ $('cards').innerHTML=MODS.map((m,i)=>`<button class="card" onclick="${m.alvo?`abrirCampo()`:`show('${m.id}')`}"><div class="ic">${m.ic}</div><h3>${m.nome}</h3><p>${m.desc}</p><ul>${m.itens.map(x=>'<li>'+x+'</li>').join('')}</ul><div class="go"><span>Abrir módulo ▶</span><kbd>Alt+${i+1}</kbd></div></button>`).join('')+
+ `<div class="card soon"><div><div class="ic" style="margin:0 auto">＋</div><h3>Novos módulos</h3><p>Em breve, conforme a necessidade.</p></div></div>`;
+ let last=null;try{last=localStorage.getItem('hab_last')}catch(e){}const lm=MODS.find(m=>m.id===last&&!m.alvo);
+ $('resume').innerHTML=lm?`<div class="rs" onclick="show('${lm.id}')"><span>Continuar de onde parou</span><b>${lm.ic} ${lm.nome}</b><span>▶</span></div>`:'';
+}
+async function load(id){
+ if(FR[id])return;
+ FR[id]=null;
+ $('loading').style.display='flex';$('ltxt').textContent='Abrindo '+(MODS.find(m=>m.id===id)||{}).nome+'…';
+ try{
+  const f=document.createElement('iframe');f.title=id;f.allow='fullscreen; geolocation; camera; web-share; clipboard-write';f.src=id+'.html';f.style.display=(CUR===id)?'block':'none';
+  f.onload=()=>ready(id);setTimeout(()=>ready(id),15000);
+  $('modview').appendChild(f);FR[id]=f;
+ }catch(e){
+  FR[id]=undefined;$('ltxt').textContent='Não foi possível abrir o módulo ('+e.message+'). Use o Microsoft Edge ou o Chrome atualizado.';
+  $('loading').querySelector('.spin').style.display='none';
+ }
+}
+function ready(id){if(FR[id]&&!READY[id]){READY[id]=true}if(CUR===id&&FR[id]){$('loading').style.display='none';if(ep.style.display==='flex')refEsp()}}
+window.addEventListener('message',e=>{if(e.data&&e.data.habitat==='ready')Object.keys(FR).forEach(k=>{if(FR[k]&&FR[k].contentWindow===e.source)ready(k)})});
+function show(id){
+ CUR=id;
+ document.querySelectorAll('.tabh').forEach(t=>t.classList.toggle('on',t.dataset.id===id));
+ const home=id==='home';
+ $('home').style.display=home?'block':'none';
+ $('modview').style.display=home?'none':'block';
+ Object.keys(FR).forEach(k=>{if(FR[k])FR[k].style.display=(k===id)?'block':'none'});
+ if(!home){
+  if(FR[id]){$('loading').style.display=READY[id]?'none':'flex'}
+  else load(id);
+ }
+ try{history.replaceState(null,'',home?'#':'#'+id)}catch(e){}
+ try{if(!home)localStorage.setItem('hab_last',id)}catch(e){}
+ {const mm=MODS.find(m=>m.id===id);$('crumb').innerHTML=home?'<b>Menu</b>':'<span onclick="show(\'home\')" style="cursor:pointer">Menu</span><i>›</i><b>'+mm.ic+' '+mm.nome+'</b>';}
+ if(typeof ep!=='undefined'&&ep.style.display==='flex')refEsp();
+}
+
+
+/* Dados: o módulo Obras grava no próprio aparelho (IndexedDB). */
+function abrirCampo(){show('obras');const go=()=>{const f=FR.obras;if(f&&READY.obras){try{f.contentWindow.go('obras')}catch(e){}}else setTimeout(go,300)};go()}
+
+
+/* ===== Especialista flutuante ===== */
+let EREQ=0,EPEND={},ECTX='',ELASTQ='',EHIST={};
+const eb=$('espb'),ep=$('espp');
+window.addEventListener('message',e=>{const d=e.data;if(d&&d.hespR&&EPEND[d.id]){const f=EPEND[d.id];delete EPEND[d.id];f(d.r)}});
+function ecall(kind,extra){return new Promise(res=>{const f=FR[CUR];if(CUR==='home'||!f||!READY[CUR]){res(null);return}const id=++EREQ;EPEND[id]=res;f.contentWindow.postMessage(Object.assign({hesp:kind,id},extra||{}),'*');setTimeout(()=>{if(EPEND[id]){delete EPEND[id];res(null)}},3000)})}
+const HOMEESP={tema:'Habitat',resumo:['Este é o menu do Habitat. Abra o módulo <b>Obras</b> para falar com o especialista dele.'],chips:[],ctx:'Habitat é o hub de gestão de edificações e obras da Usiminas, com os módulos: '+MODS.map(m=>m.nome).join(', ')+'.'};
+async function refEsp(){
+ const id=CUR;$('espt').textContent='🎓 Especialista';
+ let r=id==='home'?HOMEESP:await ecall('get');
+ if(id!==CUR)return;
+ if(!r){$('espc').innerHTML='<div class="eres">Aguardando o módulo carregar... clique em ↻ em alguns segundos.</div>';$('espch').innerHTML='';return}
+ ECTX=r.ctx||'';$('espt').textContent='🎓 Especialista · '+r.tema;
+ $('espc').innerHTML='<div class="eres"><b>Situação agora</b><br>'+r.resumo.join('<br>')+'</div>'+(EHIST[id]||'');
+ $('espch').innerHTML=(r.chips||[]).map(c=>`<span>${c.replace(/</g,'&lt;')}</span>`).join('');
+ $('espch').querySelectorAll('span').forEach(sp=>sp.onclick=()=>sendEsp(sp.textContent));
+ $('espc').scrollTop=1e6;
+}
+function togEsp(on){const v=on===undefined?ep.style.display!=='flex':on;ep.style.display=v?'flex':'none';$('espbtn').classList.toggle('on',v);if(v){placeEsp();refEsp()}}
+function placeEsp(){const bt=$('espbtn').getBoundingClientRect(),w=ep.offsetWidth||390;ep.style.left=Math.max(8,Math.min(innerWidth-w-12,bt.right-w))+'px';ep.style.top=(bt.bottom+10)+'px'}
+async function sendEsp(q){
+ q=(q||$('espi').value).trim();if(!q)return;$('espi').value='';ELASTQ=q;const id=CUR;
+ const add=h=>{EHIST[id]=(EHIST[id]||'')+h;$('espc').insertAdjacentHTML('beforeend',h);$('espc').scrollTop=1e6};
+ add(`<div class="eq">${q.replace(/</g,'&lt;')}</div>`);
+ if(id==='home'){add('<div class="ea">Abra um módulo para eu responder sobre ele.</div>');return}
+ const r=await ecall('ask',{q});
+ if(!r){add('<div class="ea">Não consegui falar com o módulo. Espere ele carregar e tente de novo.</div>');return}
+ if(r.ctx)ECTX=r.ctx;add('<div class="ea">'+r.html+'</div>');
+}
+$('espc').addEventListener('click',e=>{const a=e.target.closest('[data-do]');if(a){e.preventDefault();ecall('do',{a:a.dataset.do,v:a.dataset.v})}});
+async function copCop(){
+ const txt='Você é um especialista em gestão de obras e manutenção predial. Responda com base APENAS nos dados abaixo e diga quando faltar informação.\n\n'+ECTX+(ELASTQ?'\n\nPergunta: '+ELASTQ:'\n\nPergunta: ');
+ let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){try{const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();ok=document.execCommand('copy');t.remove()}catch(x){}}
+ $('espc').insertAdjacentHTML('beforeend','<div class="ea">'+(ok?'✅ Copiado. Abra o Copilot e cole (Ctrl+V). ':'⚠️ Não consegui copiar automaticamente. ')+'<a href="https://copilot.microsoft.com/" target="_blank" rel="noopener">Abrir Copilot</a></div>');$('espc').scrollTop=1e6;
+}
+(function(){let dr=false,mv=false,sx=0,sy=0,ox=0,oy=0;
+ try{const p=JSON.parse(localStorage.getItem('hesp')||'null');if(p){eb.style.left=Math.min(p.x,innerWidth-60)+'px';eb.style.top=Math.min(p.y,innerHeight-60)+'px';eb.style.right='auto';eb.style.bottom='auto'}}catch(e){}
+ eb.addEventListener('pointerdown',e=>{dr=true;mv=false;sx=e.clientX;sy=e.clientY;const r=eb.getBoundingClientRect();ox=r.left;oy=r.top;eb.setPointerCapture(e.pointerId);eb.style.cursor='grabbing'});
+ eb.addEventListener('pointermove',e=>{if(!dr)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!mv&&Math.abs(dx)+Math.abs(dy)<5)return;mv=true;eb.style.left=Math.max(4,Math.min(innerWidth-62,ox+dx))+'px';eb.style.top=Math.max(4,Math.min(innerHeight-62,oy+dy))+'px';eb.style.right='auto';eb.style.bottom='auto';if(ep.style.display==='flex')placeEsp()});
+ eb.addEventListener('pointerup',e=>{dr=false;eb.style.cursor='grab';if(mv){try{const r=eb.getBoundingClientRect();localStorage.setItem('hesp',JSON.stringify({x:r.left,y:r.top}))}catch(x){}}else togEsp()});
+ window.addEventListener('resize',()=>{if(ep.style.display==='flex')placeEsp()});
+})();
+
+/* ===== Tutorial "Como funciona" ===== */
+const TOUR=[
+ {ic:'👋',t:'Bem-vindo ao Habitat',h:'<p>O Habitat reúne as ferramentas de <b>gestão de edificações e obras</b> da Usiminas em um só lugar. Cada ferramenta é um <b>módulo</b>.</p><ul><li><b>Obras</b>: acompanha o PEA, o orçamento, as fotos, as notas e as decisões da semana.</li><li><b>Registro de campo</b>: atalho para fotografar e lançar notas numa obra.</li></ul><div class="tip">Funciona offline. Instale na Tela de Início para usar como app.</div>'},
+ {ic:'🧭',t:'Como se movimentar',h:'<ul><li><b>Menu superior:</b> troca de módulo a qualquer momento. O caminho aparece ao lado do logo.</li><li><b>Cards do Menu:</b> abrem o módulo. Na volta, “Continuar de onde parou” leva ao último que você usou.</li><li><b>Atalhos:</b> <kbd>Alt</kbd>+<kbd>H</kbd> volta ao menu, <kbd>Alt</kbd>+<kbd>1</kbd> abre Obras, <kbd>?</kbd> abre este tutorial.</li></ul><div class="tip">O primeiro acesso a cada módulo leva alguns segundos para carregar. Depois, a troca é instantânea.</div>'},
+ {ic:'🏗️',t:'Módulo Obras',mod:'obras',h:'<p>A barra à esquerda leva às telas do módulo:</p><ul><li><b>Programa:</b> visão geral do PEA, saldo e quantas obras estão críticas.</li><li><b>Caminho, Obras, PEA, Carteira, SAP, Cronograma:</b> cada tela aprofunda um assunto.</li><li><b>Decisões:</b> o que engenheiro e arquiteto precisam decidir; o número vermelho mostra o que está pendente.</li><li><b>Dados:</b> atualização das planilhas. <b>Apresentar:</b> abre a apresentação.</li></ul><p>No alto: busca com <kbd>Ctrl</kbd>+<kbd>K</kbd> (obra, ID ou comando) e o campo <b>Posição em</b>, que muda a data de referência dos números.</p>'},
+ {ic:'🎓',t:'Especialista',h:'<p>O botão <b>🎓 Especialista</b> (no alto, à direita) abre um assistente do módulo que está aberto.</p><ul><li>Mostra a <b>situação agora</b> e sugestões de perguntas.</li><li>Responde por regras, com base nos dados carregados. <b>Não é IA generativa.</b></li><li>O botão ↻ atualiza o resumo com o que está na tela.</li><li><b>📋 Copiar contexto + pergunta</b> prepara o texto para você colar no Copilot, quando a pergunta for aberta.</li></ul>'},
+ {ic:'📷',t:'Fotos, notas e envio',mod:'obras',h:'<ul><li>Abra uma obra e toque em <b>📷 Fotos</b>: <b>Tirar foto</b> grava data, hora, GPS e endereço na imagem, com a sua <b>anotação</b>.</li><li><b>💰 Lançar despesa</b>: <b>Escanear nota</b> lê valor, data, fornecedor, CNPJ e nº da nota. Ao lançar, o valor <b>abate do orçamento</b> da obra e do PEA.</li><li><b>📤 Enviar</b>: gera um .zip com as fotos e a planilha (encontro de contas, obras, notas, itens, gastos por grupo, fotos e anotações) para WhatsApp ou e-mail.</li></ul><div class="tip">Os dados ficam só neste aparelho. Em Dados, use <b>Salvar backup</b> para guardar ou passar para outro aparelho.</div>'},
+];
+let TI=0;
+function drawTour(){const s=TOUR[TI],n=TOUR.length;
+ $('tour').innerHTML=`<div class="tb"><div class="tt"><b>Como o Habitat funciona</b><span style="font-size:12px;opacity:.8">${TI+1} de ${n}</span><button onclick="closeTour()">✕ Fechar</button></div><div class="tbody"><div class="big">${s.ic}</div><h3>${s.t}</h3>${s.h}${s.mod?`<button class="goto" onclick="closeTour();show('${s.mod}')">Abrir este módulo ▶</button>`:''}</div><div class="tf"><div class="dots">${TOUR.map((_,i)=>`<i class="${i===TI?'on':''}" onclick="TI=${i};drawTour()"></i>`).join('')}</div><label><input type="checkbox" id="tnos" ${(()=>{try{return localStorage.getItem('hab_tour')?'checked':''}catch(e){return ''}})()}> Não abrir sozinho</label><button onclick="TI=Math.max(0,TI-1);drawTour()" ${TI===0?'disabled':''}>‹ Voltar</button><button class="nx" onclick="${TI===n-1?'closeTour()':'TI++;drawTour()'}">${TI===n-1?'Concluir':'Próximo ›'}</button></div></div>`}
+function openTour(i){TI=(i==null)?0:i;if(i==null&&CUR!=='home'){const k=TOUR.findIndex(x=>x.mod===CUR);if(k>=0)TI=k}$('tour').classList.add('on');drawTour()}
+function closeTour(){const c=$('tnos');try{if(c&&c.checked)localStorage.setItem('hab_tour','1');else if(c)localStorage.removeItem('hab_tour')}catch(e){}$('tour').classList.remove('on')}
+$('tour').addEventListener('click',e=>{if(e.target===$('tour'))closeTour()});
+document.addEventListener('keydown',e=>{const tg=(e.target.tagName||'').toLowerCase();if(tg==='input'||tg==='textarea')return;
+ if($('tour').classList.contains('on')){if(e.key==='Escape')closeTour();else if(e.key==='ArrowRight'&&TI<TOUR.length-1){TI++;drawTour()}else if(e.key==='ArrowLeft'&&TI>0){TI--;drawTour()}return}
+ if(e.key==='?'){openTour();return}
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey){const k=e.key.toLowerCase();if(k==='h'){e.preventDefault();show('home')}else if(k==='1'){e.preventDefault();show(MODS[0].id)}else if(k==='2'&&MODS[1]){e.preventDefault();show(MODS[1].id)}else if(k==='e'){e.preventDefault();togEsp()}}
+ if(e.key==='Escape'&&ep.style.display==='flex')togEsp(false)});
+try{if(!localStorage.getItem('hab_tour')&&(location.hash||'#')==='#')setTimeout(()=>{if(CUR==='home')openTour(0)},900)}catch(e){}
+build();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.getElementById('foot').textContent='Dados guardados neste aparelho. Em Obras › Dados você salva um backup.'}catch(e){}
+function fromHash(){const h=(location.hash||'').replace('#','');const id=MODS.some(m=>m.id===h)?h:'home';if(id!==CUR||!FR[id]&&id!=='home')show(id)}
+window.addEventListener('hashchange',fromHash);
+show((()=>{const h=(location.hash||'').replace('#','');return MODS.some(m=>m.id===h)?h:'home'})());
+</script>
+</body>
+</html>
