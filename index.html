@@ -160,7 +160,7 @@ const MODS=[
  {id:'obras',ic:'🏗️',nome:'Obras',desc:'Programa PEA: orçamento, planejado × realizado, gastos por item, fotos e decisões.',itens:['Saldo do PEA: cada nota lançada já abate do orçamento','Acompanhamento com linha do tempo e % por obra','Fotos com GPS, anotações e relatório em planilha'],big:''},
  {id:'campo',ic:'📷',nome:'Registro de campo',desc:'Atalho para fotos com GPS, anotações e notas/faturas de uma obra.',itens:['Foto pela câmera com data, GPS e endereço','Escanear nota ou fatura (lê valor, data, CNPJ)','Enviar .zip + planilha por WhatsApp ou e-mail'],big:'',alvo:'obras'}
 ];
-const FR={},READY={};let CUR='home';
+const FR={},READY={};let CUR='home';let PHASH=/^#p=/.test(location.hash)?location.hash:'';
 const $=id=>document.getElementById(id);
 function build(){
  $('tabs').innerHTML='<button class="tabh" data-id="home" onclick="show(\'home\')">🏠 Menu</button>'+MODS.filter(m=>!m.alvo).map(m=>`<button class="tabh" data-id="${m.id}" onclick="show('${m.id}')">${m.ic} ${m.nome}</button>`).join('')+'<button class="tabh tut" onclick="openTour()" title="Como o Habitat funciona (tecla ?)">❓ Tutorial</button>';
@@ -174,7 +174,7 @@ async function load(id){
  FR[id]=null;
  $('loading').style.display='flex';$('ltxt').textContent='Abrindo '+(MODS.find(m=>m.id===id)||{}).nome+'…';
  try{
-  const f=document.createElement('iframe');f.title=id;f.allow='fullscreen; geolocation; camera; web-share; clipboard-write';f.src=id+'.html';f.style.display=(CUR===id)?'block':'none';
+  const f=document.createElement('iframe');f.title=id;f.allow='fullscreen; geolocation; camera; web-share; clipboard-write; clipboard-read';f.src=id+'.html'+(id==='obras'&&PHASH?PHASH:'');PHASH='';f.style.display=(CUR===id)?'block':'none';
   f.onload=()=>ready(id);setTimeout(()=>ready(id),15000);
   $('modview').appendChild(f);FR[id]=f;
  }catch(e){
@@ -271,9 +271,9 @@ try{if(!localStorage.getItem('hab_tour')&&(location.hash||'#')==='#')setTimeout(
 build();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)document.getElementById('foot').textContent='Dados guardados neste aparelho. Em Obras › Dados você salva um backup.'}catch(e){}
-function fromHash(){const h=(location.hash||'').replace('#','');const id=MODS.some(m=>m.id===h)?h:'home';if(id!==CUR||!FR[id]&&id!=='home')show(id)}
+function fromHash(){if(/^#p=/.test(location.hash)){const h=location.hash;if(FR.obras&&READY.obras){FR.obras.contentWindow.postMessage({habLink:h},'*');show('obras')}else if(FR.obras){show('obras');const t=setInterval(()=>{if(READY.obras){clearInterval(t);FR.obras.contentWindow.postMessage({habLink:h},'*')}},300)}else{PHASH=h;show('obras')}return}const h=(location.hash||'').replace('#','');const id=MODS.some(m=>m.id===h)?h:'home';if(id!==CUR||!FR[id]&&id!=='home')show(id)}
 window.addEventListener('hashchange',fromHash);
-show((()=>{const h=(location.hash||'').replace('#','');return MODS.some(m=>m.id===h)?h:'home'})());
+show(PHASH?'obras':(()=>{const h=(location.hash||'').replace('#','');return MODS.some(m=>m.id===h)?h:'home'})());
 </script>
 </body>
 </html>
