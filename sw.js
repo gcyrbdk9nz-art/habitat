@@ -1,5 +1,5 @@
 /* Habitat: funciona offline. Rede primeiro para as páginas (pega atualização), cache para o resto. */
-const CACHE='habitat-v2';
+const CACHE='habitat-v3';
 const CORE=['./','index.html','obras.html','hab-app.js','painel.js','ocr-nota.js','scanner.js','manifest.webmanifest',
  'icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/logo-64.png',
  'vendor/jsQR.js','vendor/pdf.min.js','vendor/pdf.worker.min.js','vendor/tesseract/tesseract.min.js','vendor/tesseract/worker.min.js',

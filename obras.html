@@ -919,7 +919,7 @@ function applyDemo(){
  OBRAS=DEMO.obras.map(o=>({...o}));
  ATT=DEMO.att.map(a=>({id:'a'+(CNT++),...a}));LANC=DEMO.lanc.map(l=>({id:'l'+(CNT++),...l}));OC=DEMO.oc.map(x=>({id:'o'+(CNT++),...x}));
  FOT=DEMO.fot.map((f,i)=>{const o=OBRAS.find(z=>z.id===f.obra),t=o?TIPOS[o.tipo]:null;
-  return{id:'f'+(CNT++),obra:f.obra,etapa:f.etapa,data:f.data,legenda:f.legenda,kind:f.kind,src:'data:image/svg+xml;utf8,'+encodeURIComponent(scene((t&&t.nome)||'Banheiros',f.etapa,i+hashS(f.obra),f.legenda,f.kind))}});
+  return{id:'f'+(CNT++),obra:f.obra,etapa:f.etapa,data:f.data,legenda:f.legenda,kind:f.kind,src:scene((t&&t.nome)||'Banheiros',f.etapa,i+hashS(f.obra),f.legenda,f.kind)}});
  SAPS=[];PEAS=[];FF={};CART={L:[],idx:{}};S.sapRep=null;S.mode='demo';S.hoje=DEMO.hoje;S.src='';S.loadedAt='';dirty();
 }
 /* estado a partir de um instantâneo (gravado na rede/local ou semente embutida) */
