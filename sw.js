@@ -1,6 +1,6 @@
 /* Habitat: funciona offline. Rede primeiro para as páginas (pega atualização), cache para o resto. */
-const CACHE='habitat-v2';
-const CORE=['./','index.html','obras.html','hab-app.js','painel.js','ocr-nota.js','scanner.js','manifest.webmanifest',
+const CACHE='habitat-v4-camera';
+const CORE=['./','index.html','obras.html','hab-app.js','painel.js','ocr-nota.js','scanner.js','qualidade.js','qr-extra.js','manifest.webmanifest',
  'icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/logo-64.png',
  'vendor/jsQR.js','vendor/pdf.min.js','vendor/pdf.worker.min.js','vendor/tesseract/tesseract.min.js','vendor/tesseract/worker.min.js',
  'vendor/tesseract/tesseract-core-lstm.wasm.js','vendor/tesseract/tesseract-core-simd-lstm.wasm.js','vendor/tesseract/lang/por.traineddata.gz'];

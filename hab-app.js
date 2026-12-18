@@ -324,7 +324,9 @@ async function lerNota(file,scan){
  let blob=file;
  try{
   if(isPdf(file)){st('Abrindo o PDF…');blob=await pdfToImage(file)}
-  else if(scan&&window.DocScanner){const b=await DocScanner.open(file);if(!b){st('Escaneamento cancelado.');return}blob=b}
+  else if(scan&&window.DocScanner){
+   if(window.QualFoto&&!(await QualFoto.checar(file,{refazer:()=>{const i=document.querySelector('.hx-cam input[capture][onchange^="lerNota"]');if(i)i.click()}}))){st('Tire outra foto da nota.');return}
+   const b=await DocScanner.open(file);if(!b){st('Escaneamento cancelado.');return}blob=b}
  }catch(e){blob=file}
  if(S.dp.url)try{URL.revokeObjectURL(S.dp.url)}catch(e){}
  S.dp.blob=blob;S.dp.url=URL.createObjectURL(blob);S.dp.nome=file.name||'nota.jpg';
@@ -408,6 +410,9 @@ function fotUp(o){
 function fotPick(fs,camera){
  const L=Array.from(fs||[]).filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name));
  if(!L.length)return;
+ if(camera&&L.length===1&&window.QualFoto){QualFoto.checar(L[0],{refazer:()=>{const i=document.querySelector('input[capture][onchange^="fotPick"]');if(i){i.value='';i.click()}}}).then(ok=>{if(ok)fotPickOk(L,camera)});return}
+ fotPickOk(L,camera)}
+function fotPickOk(L,camera){
  S.fq=(S.fq||[]).concat(L);S.fqu=(S.fqu||[]).concat(L.map(f=>URL.createObjectURL(f)));S.fqCam=camera;
  fotGuardaCampos();aquecerGPS();renderKeep();
  setTimeout(()=>{const e=$('fn');if(e&&camera)e.scrollIntoView({block:'center',behavior:'smooth'})},80);
