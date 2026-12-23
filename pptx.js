@@ -1,0 +1,228 @@
+/* ===================================================================
+   Habitat — gera um PowerPoint EDITÁVEL do painel, no próprio aparelho.
+   Modelo "Vanguarda" (verde 257226/84BD00, Arial), o mesmo das
+   apresentações dos painéis: fica no slide mestre e no tema do arquivo,
+   então slide novo criado no PowerPoint já sai no mesmo padrão.
+   Textos, tabelas e gráficos são nativos (editáveis); fotos são imagem.
+   Logotipo: não vem no app (repositório público). O usuário escolhe a
+   imagem uma vez em "Logo da apresentação" e ela fica só no aparelho.
+   Nada sai do aparelho: PptxGenJS (vendor/pptxgen.bundle.js, MIT).
+   =================================================================== */
+(function(){
+const T={pri:'257226',acc:'84BD00',dk:'141414',mut:'6B6B6B',card:'F2F7E9',ln:'E4EADE',soft2:'C9E4A0',zebra:'F7FAF1',
+ capa:['2E8B2E','0A1F0B'],capaK:'A9D96B',capaTx:'C4D9B0',r:'C0392B',y:'B07D00',g:'257226',
+ serie:['257226','84BD00','1E5C1F','A9D96B','5E9E2F','C9E4A0','0F2E10','6B6B6B']};
+const FONTE='Arial';
+const ST={g:'No trilho',y:'Atenção',r:'Em risco',n:'Não iniciada'};
+const LOGO_KEY='hab_logo_apresentacao';
+function carregar(){
+ if(window.PptxGenJS)return Promise.resolve();
+ return new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/pptxgen.bundle.js';s.onload=res;s.onerror=()=>rej(new Error('não carregou o gerador de PowerPoint'));document.head.appendChild(s)});
+}
+const R=v=>Math.round(Number(v)||0);
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const mLab=m=>(MES[+String(m).slice(5,7)-1]||m)+'/'+String(m).slice(2,4);
+async function fotoData(f){
+ try{const s=f.tsrc||f.src;if(!s)return null;if(s.startsWith('data:'))return s;
+  const b=await (await fetch(s)).blob();return await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){return null}
+}
+function fundoCapa(){ // gradiente do modelo, desenhado no aparelho
+ const c=document.createElement('canvas');c.width=1600;c.height=900;const x=c.getContext('2d');
+ const g=x.createLinearGradient(0,0,1600,900);g.addColorStop(0,'#'+T.capa[0]);g.addColorStop(1,'#'+T.capa[1]);x.fillStyle=g;x.fillRect(0,0,1600,900);
+ const r=x.createRadialGradient(1350,150,0,1350,150,700);r.addColorStop(0,'rgba(132,189,0,.28)');r.addColorStop(1,'rgba(132,189,0,0)');x.fillStyle=r;x.fillRect(0,0,1600,900);
+ x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=2;for(let i=0;i<9;i++){x.beginPath();x.arc(1600,900,260+i*90,Math.PI,1.5*Math.PI);x.stroke()}
+ return c.toDataURL('image/png');
+}
+const logo=()=>{try{return localStorage.getItem(LOGO_KEY)||''}catch(e){return''}};
+window.escolherLogoApresentacao=function(){
+ const i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg';
+ i.onchange=async()=>{const f=i.files[0];if(!f)return;const d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
+  try{localStorage.setItem(LOGO_KEY,d);toast('Logo salvo neste aparelho. Vai em todas as apresentações.')}catch(e){toast('Imagem grande demais. Use um PNG menor.')}};
+ i.click();
+};
+window.tirarLogoApresentacao=function(){try{localStorage.removeItem(LOGO_KEY)}catch(e){}toast('Logo removido.')};
+/* tema do arquivo (cores e fontes), para slides novos saírem no padrão */
+async function aplicarTema(blob){
+ if(!window.JSZip)return blob;
+ const z=await JSZip.loadAsync(blob);
+ const tf=Object.keys(z.files).filter(n=>/^ppt\/theme\/theme\d+\.xml$/.test(n));
+ const cs=`<a:clrScheme name="Vanguarda"><a:dk1><a:srgbClr val="${T.dk}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="${T.pri}"/></a:dk2><a:lt2><a:srgbClr val="${T.card}"/></a:lt2>`+
+  T.serie.slice(0,6).map((c,i)=>`<a:accent${i+1}><a:srgbClr val="${i===5?T.mut:c}"/></a:accent${i+1}>`).join('')+`<a:hlink><a:srgbClr val="${T.pri}"/></a:hlink><a:folHlink><a:srgbClr val="1E5C1F"/></a:folHlink></a:clrScheme>`;
+ for(const n of tf){let x=await z.file(n).async('string');
+  x=x.replace(/<a:clrScheme[\s\S]*?<\/a:clrScheme>/,cs).replace(/(<a:majorFont>\s*<a:latin typeface=")[^"]*/,'$1'+FONTE).replace(/(<a:minorFont>\s*<a:latin typeface=")[^"]*/,'$1'+FONTE);
+  z.file(n,x)}
+ return await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+}
+
+window.gerarPptx=async function(){
+ if(!OBRAS.length){toast('Não há obras para gerar o PowerPoint.');return}
+ toast('Gerando o PowerPoint…');
+ try{await carregar()}catch(e){toast('Sem internet na 1ª vez: '+e.message+'.');return}
+ const M=model(),P=M.peia,L=M.list,hoje=fmt(S.hoje);
+ const rec=(()=>{try{return Object.values(JSON.parse(localStorage.getItem('hab_recv')||'{}')).sort((a,b)=>a.em<b.em?1:-1)[0]}catch(e){return null}})();
+ const de=OBRAS.some(o=>o._de)&&rec?rec.de:((typeof envCfg==='function'&&envCfg().nome)||'');
+ const orcT=L.reduce((s,x)=>s+x.o.orc,0),gT=L.reduce((s,x)=>s+x.c.gasto,0),pOrcT=orcT?gT/orcT*100:0;
+ const temPea=P.tot>0,base=temPea?P.tot:orcT,gasto=temPea?P.real:gT,saldo=base-gasto,pct=base?gasto/base*100:0;
+ const av=orcT?Math.round(L.reduce((s,x)=>s+x.c.avanco*x.o.orc,0)/orcT):0;
+ const lanc=LANC.filter(l=>OBRAS.some(o=>o.id===l.obra)).sort((a,b)=>(b.data||'')>(a.data||'')?1:-1);
+ const LG=logo();
+ const PZ=window.habPrazoTotal?habPrazoTotal(L):{R:[],d:null,EV:0,AC:0,dif:0,bases:[]};
+
+ const p=new PptxGenJS();p.layout='LAYOUT_WIDE';p.title='Habitat — painel de obras';p.subject='Posição em '+hoje;p.company='Habitat';if(de)p.author=de;
+ p.theme={headFontFace:FONTE,bodyFontFace:FONTE};
+ const rodape=`Habitat · Gestão de obras · posição em ${hoje}${de?' · dados de '+de:''} · uso interno`;
+ const logoObj=(x,y,w,h)=>LG?[{image:{data:LG,x,y,w,h,sizing:{type:'contain',w,h}}}]:[];
+ p.defineSlideMaster({title:'CAPA',background:{data:fundoCapa()},objects:[...logoObj(0.7,0.62,1.6,0.597),{rect:{x:0.7,y:1.55,w:0.55,h:0.035,fill:{color:T.acc}}}]});
+ p.defineSlideMaster({title:'CONTEUDO',background:{color:'FFFFFF'},margin:[0.4,0.55,0.6,0.55],objects:[
+  {rect:{x:0,y:0,w:13.333,h:0.07,fill:{color:T.acc}}},...logoObj(0.55,0.42,1.45,0.541),
+  {text:{text:rodape,options:{x:0.55,y:7.08,w:10.5,h:0.24,fontFace:FONTE,fontSize:8.5,color:T.mut,margin:0}}},
+  {placeholder:{options:{name:'kicker',type:'body',x:0.55,y:1.0,w:10.2,h:0.28,fontFace:FONTE,fontSize:10,bold:true,color:T.acc,charSpacing:1.5,margin:0},text:''}},
+  {placeholder:{options:{name:'title',type:'title',x:0.55,y:1.28,w:11.4,h:0.6,fontFace:FONTE,fontSize:25,bold:true,color:T.dk,margin:0,valign:'middle',align:'left'},text:''}}],
+  slideNumber:{x:12.3,y:7.08,w:0.5,h:0.24,fontFace:FONTE,fontSize:8.5,color:T.mut,align:'right'}});
+ const slide=(k,t,sub)=>{const s=p.addSlide({masterName:'CONTEUDO'});s.addText(k.toUpperCase(),{placeholder:'kicker'});s.addText(t,{placeholder:'title'});
+  if(sub)s.addText(sub,{x:0.55,y:1.9,w:12.2,h:0.32,fontFace:FONTE,fontSize:13,color:T.mut,margin:0});return s};
+ const Y0=2.35,HC=4.6; // início e altura útil do conteúdo
+ const kpi=(s,x,y,w,rot,val,cor,sub)=>{s.addShape(p.ShapeType.roundRect,{x,y,w,h:1.25,fill:{color:T.card},line:{color:T.ln},rectRadius:0.1});
+  s.addShape(p.ShapeType.rect,{x,y:y+0.18,w:0.06,h:0.89,fill:{color:cor||T.acc},line:{color:cor||T.acc}});
+  s.addText(rot,{x:x+0.22,y:y+0.1,w:w-0.35,h:0.32,fontFace:FONTE,fontSize:12,color:T.mut,margin:0});
+  s.addText(val,{x:x+0.22,y:y+0.42,w:w-0.35,h:0.5,fontFace:FONTE,fontSize:24,bold:true,color:cor||T.dk,margin:0});
+  if(sub)s.addText(sub,{x:x+0.22,y:y+0.92,w:w-0.35,h:0.26,fontFace:FONTE,fontSize:10,color:T.mut,margin:0})};
+ const eixo={catAxisLabelFontFace:FONTE,valAxisLabelFontFace:FONTE,legendFontFace:FONTE,catAxisLabelColor:T.dk,valAxisLabelColor:T.mut,valGridLine:{color:T.ln,size:1},catGridLine:{style:'none'}};
+ const th=(t,al)=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:T.pri},align:al||'left'}});
+ const zb=i=>({fill:{color:i%2?'FFFFFF':T.zebra},color:T.dk});
+ const corTx={g:T.g,y:T.y,r:T.r,n:T.mut};
+
+ /* 1. capa */
+ let s=p.addSlide({masterName:'CAPA'});
+ s.addText('HABITAT · GESTÃO DE OBRAS',{x:0.7,y:2.3,w:9,h:0.3,fontFace:FONTE,fontSize:11.5,bold:true,color:T.capaK,charSpacing:1.5,margin:0});
+ s.addText('Painel de obras',{x:0.66,y:2.72,w:11.5,h:1.1,fontFace:FONTE,fontSize:50,bold:true,color:'FFFFFF',margin:0});
+ s.addText(`Posição em ${hoje}${de?' · dados enviados por '+de:''}`,{x:0.7,y:3.95,w:11,h:0.5,fontFace:FONTE,fontSize:22,color:T.capaTx,margin:0});
+ s.addShape(p.ShapeType.roundRect,{x:0.7,y:5.3,w:3.9,h:1.1,rectRadius:0.08,fill:{color:'FFFFFF'},line:{color:'FFFFFF'}});
+ s.addText((temPea?'Saldo do '+P.nome:'Saldo das obras').toUpperCase(),{x:0.95,y:5.5,w:3.5,h:0.28,fontFace:FONTE,fontSize:9.5,bold:true,color:T.acc,margin:0});
+ s.addText(brl(saldo),{x:0.95,y:5.78,w:3.55,h:0.45,fontFace:FONTE,fontSize:20,bold:true,color:saldo<0?T.r:T.pri,margin:0,fit:'shrink'});
+ const capaN=(x,w,rot,val)=>s.addText([{text:rot.toUpperCase(),options:{fontSize:9.5,bold:true,color:T.capaK,breakLine:true}},{text:val,options:{fontSize:26,bold:true,color:'FFFFFF'}}],{x,y:5.38,w,h:0.95,fontFace:FONTE,margin:0,valign:'top'});
+ capaN(4.95,2.4,'Execução física',av+'%');capaN(7.35,2.6,'Orçamento gasto',pc(pOrcT,0));
+ if(PZ.d!=null)capaN(9.95,2.9,'Prazo (média)',PZ.d===0?'no prazo':habDTxt(PZ.d));
+ s.addText(rodape.replace(/^Habitat · /,'')+' · gerado em '+new Date().toLocaleDateString('pt-BR'),{x:0.7,y:6.88,w:11,h:0.26,fontFace:FONTE,fontSize:9.5,color:'A9C98A',margin:0});
+
+ /* 2. resumo */
+ s=slide('Resumo',temPea?'Saldo do '+P.nome:'Saldo das obras',temPea?`Ciclo ${fmt(PROG.ini)} a ${fmt(PROG.fim)} · situação: ${ST[P.cor]||'—'}`:'Orçamento PEA não informado: valores pelo orçamento das obras');
+ kpi(s,0.55,Y0,3.05,'Orçamento',brl(base));
+ kpi(s,3.8,Y0,3.05,'Gasto até hoje',brl(gasto),null,pc(pct,1)+' do orçamento');
+ kpi(s,0.55,Y0+1.45,3.05,'Saldo',brl(saldo),saldo<0?T.r:T.pri);
+ kpi(s,3.8,Y0+1.45,3.05,'Execução física × orçamento gasto',`${av}% × ${pc(pOrcT,0)}`,pOrcT>av+10?T.r:null,'das obras, ponderado pelo orçamento');
+ kpi(s,0.55,Y0+2.9,3.05,'Obras',String(L.length),null,`${L.filter(x=>x.c.status==='Em andamento').length} em andamento · ${L.filter(x=>x.c.status==='Concluída').length} concluídas`);
+ kpi(s,3.8,Y0+2.9,3.05,temPea?'Projeção de fechamento':'Despesas lançadas',temPea?brl(P.proj):String(lanc.length),temPea&&P.proj>P.tot?T.r:null,temPea?pc(P.pctProj,0)+' do orçamento':'');
+ s.addChart(p.charts.DOUGHNUT,[{name:'PEA',labels:['Gasto','Saldo'],values:[R(gasto),Math.max(0,R(saldo))]}],
+  {x:7.2,y:Y0-0.1,w:5.6,h:HC+0.2,holeSize:62,chartColors:[T.pri,T.soft2],showLegend:true,legendPos:'b',legendFontSize:13,legendFontFace:FONTE,
+   showPercent:true,showValue:false,dataLabelColor:'FFFFFF',dataLabelFontSize:14,dataLabelFontBold:true,showTitle:true,title:'Quanto do orçamento já foi gasto',titleFontSize:14,titleColor:T.dk,titleFontFace:FONTE});
+
+ /* 3. gasto mês a mês */
+ const rows=(P.rows||[]);
+ if(temPea&&rows.length>1){
+  const ult=rows.filter(r=>r.cumReal!=null).pop();
+  s=slide('Orçamento','Gasto mês a mês (acumulado)',`Gasto real ${ult?brl(ult.cumReal):'—'} até ${ult?mLab(ult.m):''} · planejado ${ult?brl(ult.cumPlan):'—'} · teto ${brl(P.tot)}`);
+  const lab=rows.map(r=>mLab(r.m));
+  s.addChart(p.charts.LINE,[
+   {name:'Gasto real',labels:lab,values:rows.map(r=>r.cumReal==null?null:R(r.cumReal))},
+   {name:'Planejado',labels:lab,values:rows.map(r=>R(r.cumPlan))},
+   {name:'Teto '+P.nome,labels:lab,values:rows.map(()=>R(P.tot))}],
+   {x:0.55,y:Y0,w:12.2,h:HC,chartColors:[T.pri,T.acc,T.r],lineSize:3,lineDataSymbol:'circle',lineDataSymbolSize:6,
+    catAxisLabelFontSize:12,valAxisLabelFontSize:12,valAxisLabelFormatCode:'#,##0',showLegend:true,legendPos:'t',legendFontSize:13,displayBlanksAs:'gap',...eixo});
+ }
+
+ /* 4. execução física x orçamento gasto (%) */
+ const Lo=L.slice().sort((a,b)=>b.o.orc-a.o.orc),top=Lo.slice(0,11);
+ const nomeCurto=x=>{const t=x.o.id+' · '+x.o.nome;return t.length>38?t.slice(0,36)+'…':t};
+ s=slide('Obras','Execução física × orçamento gasto',`Total: execução ${av}% · orçamento gasto ${pc(pOrcT,0)}${pOrcT>av+10?' · gasto à frente da execução':''}${L.length>11?` · as 11 maiores de ${L.length} obras`:''}`);
+ const cat=['TOTAL',...top.map(nomeCurto)];
+ s.addChart(p.charts.BAR,[
+  {name:'Execução física (%)',labels:cat,values:[av,...top.map(x=>R(x.c.avanco))]},
+  {name:'Orçamento gasto (%)',labels:cat,values:[R(pOrcT),...top.map(x=>R(x.c.consumo))]}],
+  {x:0.55,y:Y0,w:12.2,h:HC,barDir:'bar',barGrouping:'clustered',barGapWidthPct:55,chartColors:[T.acc,T.pri],catAxisOrientation:'maxMin',
+   valAxisMinVal:0,catAxisLabelFontSize:11,valAxisLabelFontSize:11,showLegend:true,legendPos:'t',legendFontSize:13,showValue:true,dataLabelFontSize:10,dataLabelColor:T.dk,dataLabelFormatCode:'0"%"',...eixo});
+
+ /* 4b. prazo (dias ganhos/atrasados) x custo */
+ const PR=PZ.R.filter(z=>z.p.d!=null).sort((a,b)=>b.x.o.orc-a.x.o.orc).slice(0,12);
+ if(PR.length){
+  const bt=PZ.bases.length===1?PZ.bases[0]:'cronograma de cada obra';
+  s=slide('Prazo e custo','Dias ganhos ou atrasados × orçado e gasto',`Prazo: ${PZ.d==null?'sem dado':PZ.d===0?'no prazo':habDTxt(PZ.d)+(PZ.d>0?' adiantadas':' de atraso')} (média das obras em andamento) · Custo: gasto ${PZ.dif>=0?'abaixo':'acima'} do executado em ${brl(Math.abs(PZ.dif))}`);
+  const nm=PR.map(z=>{const t=z.x.o.id+' · '+z.x.o.nome;return t.length>30?t.slice(0,28)+'…':t});
+  s.addChart(p.charts.BAR,[
+   {name:'Dias ganhos',labels:nm,values:PR.map(z=>Math.max(0,z.p.d))},
+   {name:'Dias de atraso',labels:nm,values:PR.map(z=>Math.min(0,z.p.d))}],
+   {x:0.55,y:Y0,w:6.3,h:HC,barDir:'bar',barGrouping:'stacked',barGapWidthPct:45,chartColors:[T.pri,T.r],catAxisOrientation:'maxMin',catAxisLabelPos:'low',
+    catAxisLabelFontSize:10,valAxisLabelFontSize:10,showLegend:true,legendPos:'t',legendFontSize:12,showValue:true,dataLabelFontSize:9,dataLabelColor:'FFFFFF',dataLabelFontBold:true,dataLabelFormatCode:'0;-0;;',
+    showValAxisTitle:true,valAxisTitle:'dias (− atraso · + ganho)',valAxisTitleFontSize:10,valAxisTitleColor:T.mut,...eixo});
+  const hd=[th('Obra'),th('Prazo','right'),th('Orçado','right'),th('Gasto','right'),th('Executado','right'),th('Dif.','right')];
+  const lin=PR.map((z,i)=>{const {o,c}=z.x,q=z.p,f={...zb(i),fontSize:9.5};return[{text:o.id,options:f},{text:habDTxt(q.d)+(q.conc?' (entregue)':''),options:{...f,align:'right',bold:true,color:q.d>=0?T.g:T.r}},
+   {text:brlK(o.orc),options:{...f,align:'right'}},{text:brlK(c.gasto),options:{...f,align:'right'}},{text:brlK(q.EV),options:{...f,align:'right'}},{text:(q.dif>=0?'−':'+')+brlK(Math.abs(q.dif)).replace('R$ ',''),options:{...f,align:'right',bold:true,color:q.dif>=0?T.g:T.r}}]});
+  const ft={bold:true,fill:{color:T.card},color:T.dk,fontSize:9.5};
+  lin.push([{text:'TOTAL',options:ft},{text:PZ.d==null?'—':habDTxt(PZ.d),options:{...ft,align:'right',color:PZ.d>=0?T.g:T.r}},{text:brlK(orcT),options:{...ft,align:'right'}},{text:brlK(PZ.AC),options:{...ft,align:'right'}},{text:brlK(PZ.EV),options:{...ft,align:'right'}},{text:(PZ.dif>=0?'−':'+')+brlK(Math.abs(PZ.dif)).replace('R$ ',''),options:{...ft,align:'right',color:PZ.dif>=0?T.g:T.r}}]);
+  s.addTable([hd,...lin],{x:7.05,y:Y0,w:5.75,colW:[0.8,1.4,0.9,0.9,0.9,0.85],fontFace:FONTE,fontSize:9.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.29,valign:'middle'});
+  s.addText(`Dias: quanto antes (+) ou depois (−) do previsto a obra chegou ao % que tem hoje · base: ${bt}. Executado = orçamento × % feito; Dif. = gasto − executado (− economia, + gasto a mais).`,{x:7.05,y:Y0+HC-0.42,w:5.75,h:0.5,fontFace:FONTE,fontSize:8.5,color:T.mut,margin:0,valign:'bottom'});
+ }
+
+ /* 5. gasto x orçamento por obra (R$) */
+ s=slide('Obras','Gasto × orçamento por obra (R$)',L.length>11?`As 11 maiores obras de ${L.length} (todas estão na tabela)`:'Valores em reais');
+ s.addChart(p.charts.BAR,[
+  {name:'Orçamento',labels:top.map(nomeCurto),values:top.map(x=>R(x.o.orc))},
+  {name:'Gasto',labels:top.map(nomeCurto),values:top.map(x=>R(x.c.gasto))}],
+  {x:0.55,y:Y0,w:12.2,h:HC,barDir:'bar',barGrouping:'clustered',barGapWidthPct:60,chartColors:[T.soft2,T.pri],catAxisOrientation:'maxMin',
+   catAxisLabelFontSize:11,valAxisLabelFontSize:11,valAxisLabelFormatCode:'#,##0',showLegend:true,legendPos:'t',legendFontSize:13,
+   showValue:true,dataLabelFontSize:9,dataLabelFormatCode:'#,##0',dataLabelColor:T.dk,...eixo});
+
+ /* 6. tabela de obras (paginada) */
+ const hdr=[th('Obra'),th('Orçamento','right'),th('Gasto','right'),th('Orç. gasto','right'),th('Saldo','right'),th('Execução','right'),th('Esperado','right'),th('Situação'),th('Prazo','center')];
+ const POR=10;
+ for(let i=0;i<Lo.length;i+=POR){
+  s=slide('Obras','Situação das obras'+(Lo.length>POR?` (${i+1}–${Math.min(i+POR,Lo.length)} de ${Lo.length})`:''),'Execução física, orçamento gasto, prazo e situação de cada obra');
+  const linhas=Lo.slice(i,i+POR).map(({o,c},k)=>{const f={...zb(k),fontSize:10.5};
+   return[{text:o.id+' · '+o.nome,options:f},{text:brl(o.orc),options:{...f,align:'right'}},{text:brl(c.gasto),options:{...f,align:'right'}},
+    {text:pc(c.consumo,0),options:{...f,align:'right',color:c.consumo>100?T.r:T.dk,bold:c.consumo>100}},{text:brl(c.saldo),options:{...f,align:'right',color:c.saldo<0?T.r:T.dk}},
+    {text:c.avanco+'%',options:{...f,align:'right',bold:true}},{text:c.status==='Em andamento'?c.esperado+'%':'—',options:{...f,align:'right'}},
+    {text:ST[c.cor]||c.status,options:{...f,bold:true,color:corTx[c.cor]||T.dk}},{text:fmt(o.fim),options:{...f,align:'center'}}]});
+  s.addTable([hdr,...linhas],{x:0.55,y:Y0,w:12.2,colW:[3.5,1.3,1.2,0.95,1.2,0.9,0.95,1.1,1.1],fontFace:FONTE,fontSize:10.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.38,valign:'middle'});
+ }
+
+ /* 7. para onde foi o dinheiro */
+ const g=new Map();lanc.forEach(l=>g.set(l.grupo||'Outros',(g.get(l.grupo||'Outros')||0)+Number(l.valor||0)));
+ const G=[...g.entries()].sort((a,b)=>b[1]-a[1]),gs=G.reduce((a,z)=>a+z[1],0);
+ if(G.length){
+  s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} despesas lançadas`);
+  s.addChart(p.charts.BAR,[{name:'Gasto (R$)',labels:G.map(z=>z[0]),values:G.map(z=>R(z[1]))}],
+   {x:0.55,y:Y0,w:7.3,h:HC,barDir:'bar',chartColors:[T.pri],catAxisOrientation:'maxMin',barGapWidthPct:45,catAxisLabelFontSize:13,valAxisLabelFontSize:11,
+    valAxisLabelFormatCode:'#,##0',showLegend:false,showValue:true,dataLabelFormatCode:'#,##0',dataLabelFontSize:11,dataLabelColor:T.dk,...eixo});
+  s.addTable([[th('Grupo'),th('R$','right'),th('%','right')],
+   ...G.map(([k,v],i)=>[{text:k,options:zb(i)},{text:brl(v),options:{...zb(i),align:'right'}},{text:pc(gs?v/gs*100:0,0),options:{...zb(i),align:'right'}}])],
+   {x:8.15,y:Y0+0.1,w:4.6,colW:[2.2,1.6,0.8],fontFace:FONTE,fontSize:12,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.38});
+ }
+
+ /* 8. últimas despesas */
+ if(lanc.length){
+  s=slide('Despesas','Últimas despesas','Cada nota lançada abate do saldo na hora');
+  s.addTable([[th('Data'),th('Obra'),th('Fornecedor'),th('Item'),th('Grupo'),th('Valor','right')],...lanc.slice(0,11).map((l,i)=>{const f=zb(i);return[{text:fmt(l.data),options:f},{text:l.obra,options:f},{text:l.forn||'',options:f},{text:l.item||'',options:f},{text:l.grupo||'',options:f},{text:brl(l.valor),options:{...f,align:'right',bold:true}}]})],
+   {x:0.55,y:Y0,w:12.2,colW:[1.1,1.1,3.0,4.0,1.5,1.5],fontFace:FONTE,fontSize:10.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.36});
+ }
+
+ /* 9. fotos */
+ const F=FOT.filter(f=>OBRAS.some(o=>o.id===f.obra)&&f.src&&!/^data:image\/svg/.test(f.src)).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1).slice(0,8);
+ if(F.length){
+  s=slide('Campo','Fotos recentes','Miniaturas · as originais em alta vão no .zip do relatório');
+  const cw=2.88,ch=1.85;
+  for(let i=0;i<F.length;i++){
+   const d=await fotoData(F[i]);if(!d)continue;
+   const x=0.55+(i%4)*(cw+0.22),y=Y0+Math.floor(i/4)*(ch+0.48);
+   s.addImage({data:d,x,y,w:cw,h:ch,sizing:{type:'cover',w:cw,h:ch}});
+   s.addText(`${F[i].obra} · ${fmt(F[i].data)}${F[i].legenda?' · '+F[i].legenda:''}`,{x,y:y+ch+0.04,w:cw,h:0.3,fontFace:FONTE,fontSize:10.5,color:T.mut,margin:0});
+  }
+ }
+
+ const nome=`Habitat-painel-${S.hoje}.pptx`;
+ let blob=await p.write({outputType:'blob'});
+ try{blob=await aplicarTema(blob)}catch(e){}
+ const file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+ if(isMob()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome});return}catch(e){if(e&&e.name==='AbortError')return}}
+ save(blob,nome);toast('PowerPoint pronto: '+nome);
+};
+})();
