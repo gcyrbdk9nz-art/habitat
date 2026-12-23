@@ -51,6 +51,19 @@ async function aplicarTema(blob){
  for(const n of tf){let x=await z.file(n).async('string');
   x=x.replace(/<a:clrScheme[\s\S]*?<\/a:clrScheme>/,cs).replace(/(<a:majorFont>\s*<a:latin typeface=")[^"]*/,'$1'+FONTE).replace(/(<a:minorFont>\s*<a:latin typeface=")[^"]*/,'$1'+FONTE);
   z.file(n,x)}
+ const ga=(c,a)=>`<a:srgbClr val="${c}"><a:alpha val="${a}"/></a:srgbClr>`;
+ const grad=(c,a0,a1,ang)=>`<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0">${ga(c,a0)}</a:gs><a:gs pos="100000">${ga(c,a1)}</a:gs></a:gsLst><a:lin ang="${ang}" scaled="0"/></a:gradFill>`;
+ const sf=/<a:solidFill>\s*<a:srgbClr val="([0-9A-Fa-f]{6})"\s*(?:\/>|>[\s\S]*?<\/a:srgbClr>)\s*<\/a:solidFill>/;
+ for(const n of Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n))){
+  let x=await z.file(n).async('string');
+  x=x.replace(/<p:sp>[\s\S]*?<\/p:sp>/g,sp=>{const m=sp.match(/name="(GB|GBN|GLH|GLS)\|([0-9A-Fa-f]{6})"/);if(!m)return sp;const [,t,c]=m;
+   let f=t==='GB'?grad(c,38000,92000,0):t==='GBN'?grad(c,38000,92000,10800000):t==='GLS'?grad(c,45000,90000,0):grad('FFFFFF',55000,0,5400000);
+   sp=sp.replace(sf,f);if(t==='GB'||t==='GBN')sp=sp.replace(/<a:ln([^>]*)>\s*<a:solidFill>[\s\S]*?<\/a:solidFill>/,`<a:ln$1><a:solidFill>${ga('FFFFFF',70000)}</a:solidFill>`);return sp});
+  z.file(n,x)}
+ for(const n of Object.keys(z.files).filter(n=>/^ppt\/charts\/chart\d+\.xml$/.test(n))){ // rosca: vidro também
+  let x=await z.file(n).async('string');if(!/doughnutChart/.test(x))continue;
+  x=x.replace(/<c:dPt>[\s\S]*?<\/c:dPt>/g,d=>d.replace(sf,(a,c)=>`<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0">${ga(c,95000)}</a:gs><a:gs pos="100000">${ga(c,55000)}</a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>`));
+  z.file(n,x)}
  return await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 
@@ -91,6 +104,27 @@ window.gerarPptx=async function(){
  const th=(t,al)=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:T.pri},align:al||'left'}});
  const zb=i=>({fill:{color:i%2?'FFFFFF':T.zebra},color:T.dk});
  const corTx={g:T.g,y:T.y,r:T.r,n:T.mut};
+
+
+ /* barras "vidro": formas arredondadas; o degradê translúcido e o brilho são aplicados em aplicarTema() */
+ const hbar=(s,o)=>{ // o:{x,y,w,h,cats,ser:[{name,vals,cor}],fmt,labW,fs}
+  const k=o.ser.length,n=o.cats.length,leg=k>1?0.38:0,labW=o.labW||3.1,valW=o.valW||0.95,fs=o.fs||10.5;
+  if(k>1){let lx=o.x+labW;o.ser.forEach(z=>{s.addShape(p.ShapeType.roundRect,{x:lx,y:o.y+0.08,w:0.34,h:0.17,rectRadius:0.085,fill:{color:z.cor},line:{type:'none'},objectName:'GLS|'+z.cor});
+   s.addText(z.name,{x:lx+0.42,y:o.y,w:2.6,h:0.32,fontFace:FONTE,fontSize:11.5,color:T.dk,margin:0,valign:'middle'});lx+=0.42+Math.min(2.6,z.name.length*0.085+0.3)})}
+  const all=o.ser.flatMap(z=>z.vals).filter(v=>v!=null),mn=Math.min(0,...all),mx=Math.max(0,...all)||1;
+  const x0=o.x+labW,pw=o.w-labW-valW-(mn<0?valW:0),xs=x0+(mn<0?valW:0),X=v=>xs+(v-mn)/(mx-mn)*pw,Z=X(0),y0=o.y+leg,ph=(o.h-leg)/n;
+  const bh=Math.min(0.32,ph*0.9/k);
+  s.addShape(p.ShapeType.line,{x:Z,y:y0,w:0,h:o.h-leg,line:{color:'C8CFC4',width:1}});
+  o.cats.forEach((c,i)=>{const yc=y0+i*ph;
+   s.addText(c,{x:o.x,y:yc,w:labW-0.15,h:ph,fontFace:FONTE,fontSize:fs,color:T.dk,align:'right',valign:'middle',margin:0,bold:!!(o.bold&&o.bold(i)),fit:'shrink'});
+   o.ser.forEach((z,j)=>{const v=z.vals[i];if(v==null)return;const by=yc+(ph-bh*k)/2+j*bh+bh*0.06,hh=bh*0.9;
+    let bw=Math.abs(X(v)-Z);const neg=v<0,cor=z.corF?z.corF(v,i):z.cor;
+    if(bw>0.005){bw=Math.max(bw,hh);const bx=neg?Z-bw:Z;
+     s.addShape(p.ShapeType.roundRect,{x:bx,y:by,w:bw,h:hh,rectRadius:hh/2,fill:{color:cor},line:{color:'FFFFFF',width:0.75},objectName:(neg?'GBN|':'GB|')+cor});
+     s.addShape(p.ShapeType.roundRect,{x:bx+hh*0.18,y:by+hh*0.1,w:Math.max(0.01,bw-hh*0.36),h:hh*0.42,rectRadius:hh*0.21,fill:{color:'FFFFFF'},line:{type:'none'},objectName:'GLH|FFFFFF'});}
+    const t=o.fmt(v);if(t)s.addText(t,{x:neg?Z-bw-valW-0.05:Z+bw+0.06,y:by-0.03,w:valW,h:hh+0.06,fontFace:FONTE,fontSize:Math.min(10,fs-0.5),bold:true,color:neg?T.r:T.dk,align:neg?'right':'left',valign:'middle',margin:0});
+   })});
+ };
 
  /* 1. capa */
  let s=p.addSlide({masterName:'CAPA'});
@@ -136,11 +170,7 @@ window.gerarPptx=async function(){
  const nomeCurto=x=>{const t=x.o.id+' · '+x.o.nome;return t.length>38?t.slice(0,36)+'…':t};
  s=slide('Obras','Execução física × orçamento gasto',`Total: execução ${av}% · orçamento gasto ${pc(pOrcT,0)}${pOrcT>av+10?' · gasto à frente da execução':''}${L.length>11?` · as 11 maiores de ${L.length} obras`:''}`);
  const cat=['TOTAL',...top.map(nomeCurto)];
- s.addChart(p.charts.BAR,[
-  {name:'Execução física (%)',labels:cat,values:[av,...top.map(x=>R(x.c.avanco))]},
-  {name:'Orçamento gasto (%)',labels:cat,values:[R(pOrcT),...top.map(x=>R(x.c.consumo))]}],
-  {x:0.55,y:Y0,w:12.2,h:HC,barDir:'bar',barGrouping:'clustered',barGapWidthPct:55,chartColors:[T.acc,T.pri],catAxisOrientation:'maxMin',
-   valAxisMinVal:0,catAxisLabelFontSize:11,valAxisLabelFontSize:11,showLegend:true,legendPos:'t',legendFontSize:13,showValue:true,dataLabelFontSize:10,dataLabelColor:T.dk,dataLabelFormatCode:'0"%"',...eixo});
+ hbar(s,{x:0.55,y:Y0,w:12.2,h:HC,cats:cat,bold:i=>i===0,ser:[{name:'Execução física',vals:[av,...top.map(x=>R(x.c.avanco))],cor:T.acc},{name:'Orçamento gasto',vals:[R(pOrcT),...top.map(x=>R(x.c.consumo))],cor:T.pri}],fmt:v=>v+'%',labW:3.6});
 
  /* 4b. prazo (dias ganhos/atrasados) x custo */
  const PR=PZ.R.filter(z=>z.p.d!=null).sort((a,b)=>b.x.o.orc-a.x.o.orc).slice(0,12);
@@ -148,12 +178,8 @@ window.gerarPptx=async function(){
   const bt=PZ.bases.length===1?PZ.bases[0]:'cronograma de cada obra';
   s=slide('Prazo e custo','Dias ganhos ou atrasados × orçado e gasto',`Prazo: ${PZ.d==null?'sem dado':PZ.d===0?'no prazo':habDTxt(PZ.d)+(PZ.d>0?' adiantadas':' de atraso')} (média das obras em andamento) · Custo: gasto ${PZ.dif>=0?'abaixo':'acima'} do executado em ${brl(Math.abs(PZ.dif))}`);
   const nm=PR.map(z=>{const t=z.x.o.id+' · '+z.x.o.nome;return t.length>30?t.slice(0,28)+'…':t});
-  s.addChart(p.charts.BAR,[
-   {name:'Dias ganhos',labels:nm,values:PR.map(z=>Math.max(0,z.p.d))},
-   {name:'Dias de atraso',labels:nm,values:PR.map(z=>Math.min(0,z.p.d))}],
-   {x:0.55,y:Y0,w:6.3,h:HC,barDir:'bar',barGrouping:'stacked',barGapWidthPct:45,chartColors:[T.pri,T.r],catAxisOrientation:'maxMin',catAxisLabelPos:'low',
-    catAxisLabelFontSize:10,valAxisLabelFontSize:10,showLegend:true,legendPos:'t',legendFontSize:12,showValue:true,dataLabelFontSize:9,dataLabelColor:'FFFFFF',dataLabelFontBold:true,dataLabelFormatCode:'0;-0;;',
-    showValAxisTitle:true,valAxisTitle:'dias (− atraso · + ganho)',valAxisTitleFontSize:10,valAxisTitleColor:T.mut,...eixo});
+  hbar(s,{x:0.55,y:Y0,w:6.3,h:HC-0.3,cats:nm,ser:[{name:'Dias (+ ganho · − atraso)',vals:PR.map(z=>z.p.d),cor:T.pri,corF:v=>v<0?T.r:T.pri}],fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+' d',labW:2.5,valW:0.6,fs:9.5});
+  s.addText('← atraso   ·   ganho →',{x:0.55+2.5,y:Y0+HC-0.28,w:6.3-2.5,h:0.26,fontFace:FONTE,fontSize:9.5,color:T.mut,align:'center',margin:0});
   const hd=[th('Obra'),th('Prazo','right'),th('Orçado','right'),th('Gasto','right'),th('Executado','right'),th('Dif.','right')];
   const lin=PR.map((z,i)=>{const {o,c}=z.x,q=z.p,f={...zb(i),fontSize:9.5};return[{text:o.id,options:f},{text:habDTxt(q.d)+(q.conc?' (entregue)':''),options:{...f,align:'right',bold:true,color:q.d>=0?T.g:T.r}},
    {text:brlK(o.orc),options:{...f,align:'right'}},{text:brlK(c.gasto),options:{...f,align:'right'}},{text:brlK(q.EV),options:{...f,align:'right'}},{text:(q.dif>=0?'−':'+')+brlK(Math.abs(q.dif)).replace('R$ ',''),options:{...f,align:'right',bold:true,color:q.dif>=0?T.g:T.r}}]});
@@ -165,12 +191,7 @@ window.gerarPptx=async function(){
 
  /* 5. gasto x orçamento por obra (R$) */
  s=slide('Obras','Gasto × orçamento por obra (R$)',L.length>11?`As 11 maiores obras de ${L.length} (todas estão na tabela)`:'Valores em reais');
- s.addChart(p.charts.BAR,[
-  {name:'Orçamento',labels:top.map(nomeCurto),values:top.map(x=>R(x.o.orc))},
-  {name:'Gasto',labels:top.map(nomeCurto),values:top.map(x=>R(x.c.gasto))}],
-  {x:0.55,y:Y0,w:12.2,h:HC,barDir:'bar',barGrouping:'clustered',barGapWidthPct:60,chartColors:[T.soft2,T.pri],catAxisOrientation:'maxMin',
-   catAxisLabelFontSize:11,valAxisLabelFontSize:11,valAxisLabelFormatCode:'#,##0',showLegend:true,legendPos:'t',legendFontSize:13,
-   showValue:true,dataLabelFontSize:9,dataLabelFormatCode:'#,##0',dataLabelColor:T.dk,...eixo});
+ hbar(s,{x:0.55,y:Y0,w:12.2,h:HC,cats:top.map(nomeCurto),ser:[{name:'Orçamento',vals:top.map(x=>R(x.o.orc)),cor:T.soft2},{name:'Gasto',vals:top.map(x=>R(x.c.gasto)),cor:T.pri}],fmt:v=>brlK(v),labW:3.6,valW:1.1});
 
  /* 6. tabela de obras (paginada) */
  const hdr=[th('Obra'),th('Orçamento','right'),th('Gasto','right'),th('Orç. gasto','right'),th('Saldo','right'),th('Execução','right'),th('Esperado','right'),th('Situação'),th('Prazo','center')];
@@ -190,9 +211,7 @@ window.gerarPptx=async function(){
  const G=[...g.entries()].sort((a,b)=>b[1]-a[1]),gs=G.reduce((a,z)=>a+z[1],0);
  if(G.length){
   s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} despesas lançadas`);
-  s.addChart(p.charts.BAR,[{name:'Gasto (R$)',labels:G.map(z=>z[0]),values:G.map(z=>R(z[1]))}],
-   {x:0.55,y:Y0,w:7.3,h:HC,barDir:'bar',chartColors:[T.pri],catAxisOrientation:'maxMin',barGapWidthPct:45,catAxisLabelFontSize:13,valAxisLabelFontSize:11,
-    valAxisLabelFormatCode:'#,##0',showLegend:false,showValue:true,dataLabelFormatCode:'#,##0',dataLabelFontSize:11,dataLabelColor:T.dk,...eixo});
+  hbar(s,{x:0.55,y:Y0,w:7.3,h:Math.min(HC,G.length*0.62),cats:G.map(z=>z[0]),ser:[{name:'Gasto',vals:G.map(z=>R(z[1])),cor:T.pri}],fmt:v=>brlK(v),labW:1.8,valW:1.1,fs:12.5});
   s.addTable([[th('Grupo'),th('R$','right'),th('%','right')],
    ...G.map(([k,v],i)=>[{text:k,options:zb(i)},{text:brl(v),options:{...zb(i),align:'right'}},{text:pc(gs?v/gs*100:0,0),options:{...zb(i),align:'right'}}])],
    {x:8.15,y:Y0+0.1,w:4.6,colW:[2.2,1.6,0.8],fontFace:FONTE,fontSize:12,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.38});
