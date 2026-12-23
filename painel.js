@@ -101,7 +101,7 @@ function fotosPrioridade(){
 }
 
 /* ---------- montar o pacote / link ---------- */
-async function montarLink(maxFotos){
+async function montarLink(maxFotos,limite){limite=limite||LINK_MAX;
  const meta={h:1,de:(envCfg().nome||'').trim(),dev:devId(),em:new Date().toISOString(),hoje:S.hoje,demo:S.mode==='demo'||undefined,
   prog:PROG,tipos:Object.fromEntries(Object.entries(TIPOS).filter(([k])=>OBRAS.some(o=>o.tipo===k))),peas:PEAS&&PEAS.length?PEAS:undefined,
   obras:OBRAS.filter(o=>!o._de),att:ATT,lanc:LANC.map(l=>{const o={...l};delete o._de;return o}),oc:OC,nf:FOT.length,fot:[]};
@@ -117,16 +117,18 @@ async function montarLink(maxFotos){
  for(const f of cand){
   if(meta.fot.length>=maxFotos)break;
   const u=await miniLink(f);if(!u)continue;
-  if((bin.length+u.length+160)*4/3+baseUrl().length+3>LINK_MAX*0.92)break;
+  if((bin.length+u.length+160)*4/3+baseUrl().length+3>limite*0.92)break;
   meta.fot.push({id:f.id,obra:f.obra,etapa:f.etapa,data:f.data,hora:f.hora,legenda:f.legenda,nota:f.nota,end:f.end,lat:f.lat,lon:f.lon,lanc:f.lanc,n:u.length});imgs.push(u);
   bin=await pack();
  }
  const url=baseUrl()+'#p='+b64u.enc(bin);
- return{url,meta,nFotos:meta.fot.length,nCand:cand.length};
+ return{url,bin,meta,nFotos:meta.fot.length,nCand:cand.length};
 }
 async function lerLink(txt){
  const m=String(txt||'').match(/#p=([A-Za-z0-9_-]+)/);if(!m)return null;
- const u=b64u.dec(m[1]);const fl=u[0],len=u[1]|(u[2]<<8)|(u[3]<<16)|(u[4]<<24);
+ return lerBin(b64u.dec(m[1]));
+}
+async function lerBin(u){const fl=u[0],len=u[1]|(u[2]<<8)|(u[3]<<16)|(u[4]<<24);
  let js=u.subarray(5,5+len);if(fl===1)js=await inflateRaw(js);
  const meta=JSON.parse(new TextDecoder().decode(js));if(!meta||meta.h!==1)return null;
  let p=5+len;
@@ -135,10 +137,11 @@ async function lerLink(txt){
 }
 
 /* ---------- receber (gestor) ---------- */
-async function aplicarPacote(pk,origem){
+async function aplicarPacote(pk,origem,silencioso){
  if(!pk){toast('Link do Habitat inválido ou incompleto.');return false}
  if(pk.dev===devId()){S.view='painel';render(true);toast('Este é o seu próprio link: mostrando os dados deste aparelho.');return true}
  const rec=LS.get('hab_recv',{}),ant=rec[pk.dev];
+ if(silencioso&&ant&&ant.em>=pk.em)return true;
  if(ant&&ant.em>pk.em){S.view='painel';render(true);toast('Este link é mais antigo que o já recebido de '+(pk.de||'remetente')+'. Mantido o mais recente.');return true}
  if(S.mode==='demo'&&!pk.demo)applySeed();
  const ids=new Set(pk.obras.map(o=>o.id));OBRAS.filter(o=>o._de===pk.dev).forEach(o=>ids.add(o.id));
@@ -159,7 +162,8 @@ async function aplicarPacote(pk,origem){
  }
  if(S.mode==='demo'&&pk.demo)S.mode='dados';
  rec[pk.dev]={de:pk.de,em:pk.em,hoje:pk.hoje,nf:pk.nf,nObras:pk.obras.length};LS.set('hab_recv',rec);
- S.hoje=localISO(new Date());dirty();await persist();S.view='painel';render(true);$('content').scrollTop=0;
+ S.hoje=localISO(new Date());dirty();await persist();
+ if(silencioso&&S.view!=='painel'){renderKeep()}else{S.view='painel';render(true);$('content').scrollTop=0}
  toast('Painel atualizado'+(pk.de?' com os dados de '+pk.de:'')+'.');
  return true;
 }
@@ -172,6 +176,7 @@ async function checarHash(h){
  if(ok){S.ultLink=h.slice(h.indexOf('#p='));try{history.replaceState(null,'',location.pathname)}catch(e){}}
 }
 window.addEventListener('message',e=>{if(e.data&&e.data.habLink)checarHash(e.data.habLink)});
+window.HABPK={montarLink,lerBin,aplicarPacote,devId,b64u,LS,baseUrl,isStandalone};
 const _restore=restore;
 window.restore=async function(){
  await _restore();
