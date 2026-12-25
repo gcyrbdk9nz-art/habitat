@@ -2857,5 +2857,5 @@ function init(){applySeed();S.view='prog';S.boot=true;render(true);restore()}
 document.addEventListener('DOMContentLoaded',init);
 </script>
 <script>window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hesp)return;var E=window.__habitatEsp;if(!E)return;var r;try{if(d.hesp==='get')r=E.get();else if(d.hesp==='ask')r=E.ask(d.q);else if(d.hesp==='do'){E.do&&E.do(d.a,d.v);r={ok:1}}}catch(x){r={erro:String(x)}}e.source.postMessage({hespR:d.hesp,id:d.id,r:r},'*')});</script>
-<script>try{parent.postMessage({habitat:'ready'},'*')}catch(e){}</script><script src="vendor/jsQR.js"></script><script src="vendor/pdf.min.js"></script><script src="vendor/tesseract/tesseract.min.js"></script><script src="scanner.js"></script><script src="ocr-nota.js"></script><script src="hab-app.js"></script><script src="painel.js"></script><script src="gestor.js"></script>
+<script>try{parent.postMessage({habitat:'ready'},'*')}catch(e){}</script><script src="vendor/jsQR.js"></script><script src="vendor/pdf.min.js"></script><script src="vendor/tesseract/tesseract.min.js"></script><script src="scanner.js"></script><script src="qualidade.js"></script><script src="qr-extra.js"></script><script src="ocr-nota.js"></script><script src="hab-app.js"></script><script src="painel.js"></script><script src="gestor.js"></script>
 </body></html>
