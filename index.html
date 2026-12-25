@@ -68,6 +68,8 @@ h2{margin:0 0 4px;font-size:22px}
 .gchip.ok{background:rgba(140,198,63,.28);border-color:#8cc63f}.gchip.warn{background:rgba(255,193,7,.25);border-color:#ffc107}.gchip.off{opacity:.7;cursor:default}
 header{padding-top:max(8px,env(safe-area-inset-top))!important}
 #modview{height:auto}
+body.hg header,body.hg #espb,body.hg #espp,body.hg #foot{display:none!important}
+body.hg #modview{height:100vh;height:100dvh}
 </style>
 
 <style id="v2">
@@ -183,6 +185,7 @@ async function load(id){
  }
 }
 function ready(id){if(FR[id]&&!READY[id]){READY[id]=true}if(CUR===id&&FR[id]){$('loading').style.display='none';if(ep.style.display==='flex')refEsp()}}
+window.addEventListener('message',e=>{if(e.data&&'habGestor' in e.data)document.body.classList.toggle('hg',!!e.data.habGestor)});
 window.addEventListener('message',e=>{if(e.data&&e.data.habitat==='ready')Object.keys(FR).forEach(k=>{if(FR[k]&&FR[k].contentWindow===e.source)ready(k)})});
 function show(id){
  CUR=id;
