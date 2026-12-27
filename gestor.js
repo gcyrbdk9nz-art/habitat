@@ -129,7 +129,7 @@ window.gvObra=function(id){
  <div class="gv-k2"><div><span>Gasto</span><b>${brl(c.gasto)}</b></div><div><span>Orçamento</span><b>${brl(o.orc)}</b></div><div><span>Saldo da obra</span><b style="color:${c.saldo<0?'#b42318':'inherit'}">${brl(c.saldo)}</b></div><div><span>Avanço físico</span><b>${c.avanco}%</b>${c.status==='Em andamento'?`<span>esperado ${c.esperado}%</span>`:''}</div></div>
  <div class="gv-br ${k}"><span>Gasto</span><div class="gv-tk"><i style="width:${Math.min(100,c.consumo)}%"></i></div><strong>${pc(c.consumo,0)}</strong></div>
  <div class="gv-br ${c.cor||'n'}"><span>Avanço</span><div class="gv-tk"><i style="width:${Math.min(100,c.avanco)}%"></i>${c.status==='Em andamento'?`<u style="left:calc(${Math.min(100,c.esperado)}% - 1px)"></u>`:''}</div><strong>${c.avanco}%</strong></div>
- ${L.length?`<h3 style="margin:16px 0 0;font-size:16px">Despesas (${L.length})</h3><ul class="gv-ls">${L.slice(0,8).map(l=>`<li><span>${fmtS(l.data)}</span><span>${esc(l.forn||l.item||'Despesa')}</span><b>${brl(l.valor)}</b></li>`).join('')}</ul>`:''}
+ ${L.length?`<h3 style="margin:16px 0 0;font-size:16px">Despesas (${L.length})</h3>${somaTipos(L)}<ul class="gv-ls">${L.slice(0,8).map(l=>`<li><span>${fmtS(l.data)}</span><span>${esc(l.forn||l.item||'Despesa')}${ehMed(l)?`<br><small style="color:#5b6775">📏 medição ${esc(medNum(l))}</small>`:''}</span><b>${brl(l.valor)}</b></li>`).join('')}</ul>`:''}
  ${F.length?`<h3 style="margin:16px 0 8px;font-size:16px">Fotos</h3><div class="gv-ph">${F.map(f=>`<button onclick="openPhoto('${f.id}')"><img src="${f.tsrc||f.src}" alt=""><em>${fmtS(f.data)}</em></button>`).join('')}</div>`:''}
  <button class="gv-more" onclick="closeModal()">Fechar</button></div></div>`;
  $('modal').style.display='block';
@@ -170,7 +170,7 @@ function vGestor(){
  <div class="hn" style="margin:10px 0 0">Traço preto = onde o avanço deveria estar hoje.</div></div>`;
  const g=new Map();LANC.filter(l=>OBRAS.some(o=>o.id===l.obra)).forEach(l=>g.set(l.grupo||'Outros',(g.get(l.grupo||'Outros')||0)+Number(l.valor||0)));
  const G=[...g.entries()].sort((a,b)=>b[1]-a[1]),gm=G.length?G[0][1]:1,gs=G.reduce((s,z)=>s+z[1],0);
- if(G.length)h+=`<div class="gv-c"><h2>Para onde foi o dinheiro</h2><div class="hn">${brl(gs)} em despesas lançadas</div>${G.map(([k,v])=>`<div class="gv-gr"><div class="gv-t"><b>${esc(k)}</b><span>${brlK(v)} · ${pc(gs?v/gs*100:0,0)}</span></div><div class="gv-tk a"><i style="width:${v/gm*100}%"></i></div></div>`).join('')}</div>`;
+ if(G.length)h+=`<div class="gv-c"><h2>Para onde foi o dinheiro</h2><div class="hn">${brl(gs)} em despesas lançadas</div>${somaTipos(LANC.filter(l=>OBRAS.some(o=>o.id===l.obra)))}${G.map(([k,v])=>`<div class="gv-gr"><div class="gv-t"><b>${esc(k)}</b><span>${brlK(v)} · ${pc(gs?v/gs*100:0,0)}</span></div><div class="gv-tk a"><i style="width:${v/gm*100}%"></i></div></div>`).join('')}</div>`;
  const F=FOT.filter(f=>OBRAS.some(o=>o.id===f.obra)&&f.src).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1).slice(0,9);
  if(F.length)h+=`<div class="gv-c"><h2>Fotos recentes</h2><div class="hn">Toque para ampliar</div><div class="gv-ph">${F.map(f=>`<button onclick="openPhoto('${f.id}')"><img src="${f.tsrc||f.src}" alt="${esc(f.obra)}" loading="lazy"><em>${esc(f.obra)} · ${fmtS(f.data)}</em></button>`).join('')}</div></div>`;
  return h+`<div class="gv-ft"><a onclick="S.gestorOff=true;go('prog')">Ver painel completo</a></div></div>`;

@@ -373,6 +373,73 @@ async function excluirDespesa(id){
 }
 function verComprovante(id){const l=LANC.find(x=>x.id===id);if(l&&l.foto)openPhoto(l.foto)}
 
+/* ---------- medição: fornecedor pago por medição, sem nota para escanear (tudo digitado) ---------- */
+const RE_MED=/[—–-]\s*medi[cç][aã]o\s*(\d+)\s*$/i;
+const medNum=l=>{if(l.med)return l.med.n;const m=String(l.item||'').match(RE_MED);return m?String(+m[1]):''}; // planilhas importadas trazem "Serviço — medição 3"
+const ehMed=l=>!!medNum(l);
+const somaV=L=>L.reduce((s,l)=>s+(+l.valor||0),0);
+/* total = notas + medições, com cada parte separada (ficha, consolidado e visão do gestor) */
+function somaTipos(L,rolar){
+ const M=L.filter(ehMed),N=L.filter(l=>!ehMed(l)),m=somaV(M),n=somaV(N),t=m+n;if(!L.length)return'';
+ const cx=(id,r,q,v,un)=>`<div class="${id}"${rolar&&q?` onclick="const e=$('ls_${id}');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})" style="cursor:pointer"`:''}><span>${r}</span><b>${brl(v)}</b><small>${q} ${un}${q===1?'':'s'} · ${pc(t?v/t*100:0,0)}</small></div>`;
+ return`<div class="hx-sm"><div class="hx-smb"><i style="width:${t?n/t*100:0}%"></i><i style="width:${t?m/t*100:0}%"></i></div><div class="hx-smg">${cx('nota','🧾 Notas e despesas',N.length,n,'lançamento')}${cx('med','📏 Medições',M.length,m,'lançamento')}<div class="tot"><span>Total (soma dos dois)</span><b>${brl(t)}</b></div></div></div>`;
+}
+const medTxt=(l,semNum)=>l&&l.med?[semNum?'':'Medição '+l.med.n,l.med.ini||l.med.fim?`período ${l.med.ini?fmt(l.med.ini):'—'} a ${l.med.fim?fmt(l.med.fim):'—'}`:'',l.med.pct!=null?String(l.med.pct).replace('.',',')+'% executado':'',l.med.ped?'pedido/contrato '+l.med.ped:''].filter(Boolean).join(' · '):'';
+const medDe=(obra,forn)=>LANC.filter(l=>ehMed(l)&&l.obra===obra&&nz(l.forn)===nz(forn));
+const medProx=(obra,forn)=>forn?medDe(obra,forn).reduce((m,l)=>Math.max(m,+medNum(l)),0)+1:1;
+function medForm(o){
+ if(!S.md||S.md.obra!==o.id){if(S.md&&S.md.url)URL.revokeObjectURL(S.md.url);const f=o.emp&&o.emp!=='—'?o.emp:'';S.md={obra:o.id,forn:f,n:String(medProx(o.id,f))}}
+ const d=S.md,ops=k=>[...new Set(LANC.filter(l=>l.obra===o.id).map(k).filter(Boolean))].slice(0,40).map(x=>`<option value="${esc(x)}">`).join('');
+ return`<details class="hx-add" id="md_box" ${S.medOpen?'open':''} ontoggle="S.medOpen=this.open" oninput="medGuarda()"><summary>📏 Lançar medição (sem nota)</summary>
+ <div class="hx-gps">Para fornecedor pago por medição. É só digitar: não precisa de foto nem de nota.</div>
+ <div class="hx-f">
+ <label class="w2">Fornecedor<input id="md_forn" list="md_forns" value="${esc(d.forn||'')}" onchange="medFornMudou()"><datalist id="md_forns">${ops(l=>l.forn)}</datalist></label>
+ <label class="w2">Serviço medido<input id="md_serv" list="md_servs" placeholder="ex.: Alvenaria e revestimento" value="${esc(d.serv||'')}"><datalist id="md_servs">${ops(l=>ehMed(l)&&itemBase(l.item))}</datalist></label>
+ <label>Nº da medição<input id="md_n" inputmode="numeric" value="${esc(d.n||'')}"></label>
+ <label>Valor (R$)<input id="md_valor" inputmode="decimal" placeholder="0,00" value="${esc(d.valor||'')}"></label>
+ <label>Período: de<input id="md_ini" type="date" value="${d.ini||''}"></label>
+ <label>Período: até<input id="md_fim" type="date" value="${d.fim||''}"></label>
+ <label>Data do lançamento<input id="md_data" type="date" value="${d.data||hojeR()}"></label>
+ <label>Grupo<select id="md_grupo">${GRUPOS.map(g=>`<option ${(d.grupo||'Serviço')===g?'selected':''}>${g}</option>`).join('')}</select></label>
+ <label>% executado (opcional)<input id="md_pct" inputmode="decimal" placeholder="ex.: 35" value="${esc(d.pct||'')}"></label>
+ <label>Pedido / contrato (opcional)<input id="md_ped" value="${esc(d.ped||'')}"></label>
+ </div>
+ <div class="hx-cam"><label class="btn sec hx-camb">📎 Anexar boletim (opcional)<input type="file" accept="image/*,application/pdf,.pdf" hidden onchange="medAnexo(this.files[0]);this.value=''"></label></div>
+ <div class="hx-prev" id="md_prev">${medPrev()}</div>
+ <div class="hx-act"><span class="tsp"></span><button class="btn" id="md_btn" onclick="salvarMedicao('${o.id}')">Lançar e abater do orçamento</button></div></details>`;
+}
+const medPrev=()=>S.md&&S.md.url?`<figure><img src="${S.md.url}" alt=""><a onclick="medSemAnexo()">✕</a></figure>`:'';
+function medGuarda(){if(!S.md||!$('md_forn'))return;for(const k of['forn','serv','n','valor','ini','fim','data','grupo','pct','ped'])S.md[k]=hv('md_'+k)}
+function medFornMudou(){medGuarda();S.md.n=String(medProx(S.md.obra,S.md.forn.trim()));$('md_n').value=S.md.n}
+function medSemAnexo(){if(S.md.url)URL.revokeObjectURL(S.md.url);S.md.url=S.md.blob=null;$('md_prev').innerHTML=''}
+async function medAnexo(file){
+ if(!file)return;const d=S.md;
+ try{const b=isPdf(file)?await pdfToImage(file):file;await carregarImg(b);if(d!==S.md)return;if(d.url)URL.revokeObjectURL(d.url);d.blob=b;d.url=URL.createObjectURL(b);const e=$('md_prev');if(e)e.innerHTML=medPrev()}
+ catch(e){toast('Não consegui abrir esse arquivo. A medição pode ser lançada sem ele.')}
+}
+function abrirMedicao(){S.tab='lanc';S.medOpen=true;renderKeep();setTimeout(()=>{const e=$('md_box');if(e)e.scrollIntoView({behavior:'smooth'})},60)}
+async function salvarMedicao(obra){
+ if(S.mode==='demo'){toast('Na demonstração nada é gravado. Saia da demonstração para lançar.');return}
+ medGuarda();const d=S.md,forn=(d.forn||'').trim(),serv=(d.serv||'').trim(),n=(d.n||'').replace(/\D/g,'').replace(/^0+/,''),valor=numOf(d.valor),pct=numOf(d.pct);
+ if(!forn){toast('Informe o fornecedor.');return}
+ if(!serv){toast('Informe o serviço medido.');return}
+ if(!n){toast('Informe o número da medição.');return}
+ if(!(valor>0)){toast('Informe o valor.');return}
+ if(d.ini&&d.fim&&d.fim<d.ini){toast('O fim do período está antes do início.');return}
+ if(!d.data){toast('Informe a data do lançamento.');return}
+ if((d.pct||'').trim()&&!(pct>=0&&pct<=100)){toast('O % executado vai de 0 a 100.');return}
+ const rep=medDe(obra,forn).find(l=>medNum(l)===n);
+ if(rep&&!confirm(`A medição ${n} de ${forn} já foi lançada (${brl(rep.valor)} em ${fmt(rep.data)}). Lançar de novo?`))return;
+ const b=$('md_btn');if(b)b.disabled=true;
+ const l={id:'l'+(CNT++)+'u'+Date.now().toString(36),obra,data:d.data,item:`${serv} — medição ${n}`,grupo:d.grupo||'Serviço',forn,valor,nf:'',src:'app',lancEm:new Date().toISOString(),med:{n,ini:d.ini||'',fim:d.fim||'',pct,ped:(d.ped||'').trim()}};
+ if(d.blob){if(b)b.textContent='Gravando o boletim…';
+  const nv=await processarFotos([d.blob],{obra,etapa:'Nota fiscal',data:d.data,legenda:l.item,nota:`${medTxt(l)} · ${brl(valor)} · ${forn}`,camera:false,gps:false});
+  nv.forEach(f=>{f.lanc=l.id;FOT.push(f)});l.foto=nv[0]&&nv[0].id}
+ LANC.push(l);if(d.url)URL.revokeObjectURL(d.url);S.md=null;S.medOpen=false;dirty();
+ const x=model().list.find(z=>z.o.id===obra);
+ await salvarTudo('Medição '+n+' lançada: '+brl(valor)+'. Saldo da obra: '+(x?brl(x.c.saldo):'—')+'.');
+}
+
 /* ---------- avanço físico ---------- */
 function formAvanco(obra){
  const x=model().list.find(z=>z.o.id===obra),c=x&&x.c;
@@ -479,26 +546,29 @@ function planilhaEnvio(fotos,obras){
   rows:fotos.map(f=>[f.obra,ob(f.obra).nome||'',f.etapa,f.data,f.hora||'',f.legenda||'',f.nota||'',f.end||'',fmtCo(f.lat),fmtCo(f.lon),f.acc==null?'':f.acc,f.fonte==='foto'?'GPS da foto':f.fonte?'GPS do aparelho':'',f.lat!=null?`https://www.google.com/maps?q=${fmtCo(f.lat)},${fmtCo(f.lon)}`:'',f._zip||''])};
  const L=LANC.filter(l=>obras.includes(l.obra)).sort((a,b)=>a.obra<b.obra?-1:a.obra>b.obra?1:a.data<b.data?-1:1);
  const compr=l=>{const f=l.foto&&FOT.find(z=>z.id===l.foto);return f?(f._zip||'(foto no app)'):''};
- const desp={name:'Notas e despesas',head:['Obra (ID)','Obra','Data','Item / descrição','Grupo','Fornecedor','CNPJ','Nº nota / fatura','Forma de pagamento','Quantidade','Valor (R$)','Saldo da obra após (R$)','Chave NF-e','Comprovante no .zip','Origem'],
-  widths:[12,30,12,40,14,28,20,14,18,16,16,18,48,46,16],types:['t','t','d','t','t','t','t','t','t','t','m','m','t','t','t'],rows:[]};
+ const desp={name:'Notas e despesas',head:['Obra (ID)','Obra','Data','Item / descrição','Grupo','Fornecedor','CNPJ','Nº nota / fatura','Forma de pagamento','Quantidade','Valor (R$)','Saldo da obra após (R$)','Chave NF-e','Comprovante no .zip','Origem','Tipo'],
+  widths:[12,30,12,40,14,28,20,14,18,16,16,18,48,46,16,16],types:['t','t','d','t','t','t','t','t','t','t','m','m','t','t','t','t'],rows:[]};
  const acum={};L.forEach(l=>{const o=ob(l.obra);acum[l.obra]=(acum[l.obra]||0)+(+l.valor||0);
-  desp.rows.push([l.obra,o.nome||'',l.data,l.item,l.grupo,l.forn||'',l.cnpj||'',l.nf||'',l.pag||'',l.qtd||'',+l.valor||0,(+o.orc||0)-acum[l.obra],l.chave||'',compr(l),l.src==='app'?'Lançada no app':l.src==='ff'?'Físico-financeiro':'Planilha'])});
+  desp.rows.push([l.obra,o.nome||'',l.data,l.item,l.grupo,l.forn||'',l.cnpj||'',l.nf||'',l.pag||'',l.qtd||'',+l.valor||0,(+o.orc||0)-acum[l.obra],l.chave||'',compr(l),l.src==='app'?'Lançada no app':l.src==='ff'?'Físico-financeiro':'Planilha',ehMed(l)?'Medição':'Nota / despesa'])});
+ const acF={},meds={name:'Medições',head:['Obra (ID)','Obra','Fornecedor','Nº da medição','Serviço medido','Período: de','Período: até','% executado','Pedido / contrato','Data do lançamento','Grupo','Valor (R$)','Acumulado do fornecedor na obra (R$)','Boletim no .zip'],
+  widths:[12,30,28,14,36,13,13,12,20,14,14,16,22,46],types:['t','t','t','t','t','d','d','n','t','d','t','m','m','t'],
+  rows:L.filter(ehMed).map(l=>{const k=l.obra+'|'+nz(l.forn),z=l.med||{};acF[k]=(acF[k]||0)+(+l.valor||0);return[l.obra,ob(l.obra).nome||'',l.forn||'',medNum(l),itemBase(l.item),z.ini||'',z.fim||'',z.pct==null?'':z.pct,z.ped||'',l.data,l.grupo||'',+l.valor||0,acF[k],compr(l)]})};
  const its={name:'Itens das notas',head:['Obra (ID)','Data','Nº nota','Fornecedor','Item da nota'],widths:[12,12,14,28,70],types:['t','d','t','t','t'],rows:[]};
  L.forEach(l=>String(l.itens||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(x=>its.rows.push([l.obra,l.data,l.nf||'',l.forn||'',x])));
  const grp={name:'Gastos por grupo',head:['Obra (ID)','Obra',...GRUPOS,'Total gasto (R$)','Orçamento (R$)','Saldo (R$)'],widths:[12,30,...GRUPOS.map(()=>14),16,16,16],types:['t','t',...GRUPOS.map(()=>'m'),'m','m','m'],
   rows:obras.map(id=>{const o=ob(id),ls=L.filter(l=>l.obra===id),v=GRUPOS.map(g=>ls.filter(l=>(l.grupo||'Outros')===g).reduce((s,l)=>s+(+l.valor||0),0)),t=v.reduce((a,b)=>a+b,0);return[id,o.nome||'',...v,t,+o.orc||0,(+o.orc||0)-t]})};
  const hj=hojeR();
- const res={name:'Obras e orçamento',head:['Obra (ID)','Obra','Tipo','Local','Empresa','Início','Fim previsto','Prazo (dias)','Dias decorridos','Atraso (dias)','Orçamento (R$)','Gasto (R$)','Saldo (R$)','Consumo (%)','Avanço físico (%)','Esperado (%)','Situação','Fotos','Notas/despesas'],
-  widths:[12,30,14,28,22,12,12,10,12,10,16,16,16,12,14,12,16,8,12],types:['t','t','t','t','t','d','d','n','n','n','m','m','m','n','n','n','t','n','n'],
-  rows:M.list.filter(x=>obras.includes(x.o.id)).map(({o,c})=>[o.id,o.nome,(TIPOS[o.tipo]||{}).nome||o.tipo,o.local||o.area||'',o.emp||'',o.ini,o.fim,dd(o.ini,o.fim),Math.max(0,Math.min(dd(o.ini,hj),dd(o.ini,o.fim)+(c.atraso||0))),c.atraso||0,+o.orc||0,Math.round(c.gasto*100)/100,Math.round(c.saldo*100)/100,Math.round(c.consumo*10)/10,c.avanco,c.esperado,c.status,FOT.filter(f=>f.obra===o.id).length,LANC.filter(l=>l.obra===o.id).length])};
+ const res={name:'Obras e orçamento',head:['Obra (ID)','Obra','Tipo','Local','Empresa','Início','Fim previsto','Prazo (dias)','Dias decorridos','Atraso (dias)','Orçamento (R$)','Gasto (R$)','Saldo (R$)','Consumo (%)','Avanço físico (%)','Esperado (%)','Situação','Fotos','Lançamentos','Notas e despesas (R$)','Medições (R$)'],
+  widths:[12,30,14,28,22,12,12,10,12,10,16,16,16,12,14,12,16,8,12,18,16],types:['t','t','t','t','t','d','d','n','n','n','m','m','m','n','n','n','t','n','n','m','m'],
+  rows:M.list.filter(x=>obras.includes(x.o.id)).map(({o,c})=>[o.id,o.nome,(TIPOS[o.tipo]||{}).nome||o.tipo,o.local||o.area||'',o.emp||'',o.ini,o.fim,dd(o.ini,o.fim),Math.max(0,Math.min(dd(o.ini,hj),dd(o.ini,o.fim)+(c.atraso||0))),c.atraso||0,+o.orc||0,Math.round(c.gasto*100)/100,Math.round(c.saldo*100)/100,Math.round(c.consumo*10)/10,c.avanco,c.esperado,c.status,FOT.filter(f=>f.obra===o.id).length,LANC.filter(l=>l.obra===o.id).length,somaV(LANC.filter(l=>l.obra===o.id&&!ehMed(l))),somaV(LANC.filter(l=>l.obra===o.id&&ehMed(l)))])};
  const totO=M.list.filter(x=>obras.includes(x.o.id)).reduce((s,x)=>s+(+x.o.orc||0),0),totG=L.reduce((s,l)=>s+(+l.valor||0),0);
  const prog={name:'Encontro de contas',head:['Indicador','Valor'],widths:[40,30],types:['t','t'],rows:[
   ['Programa',(PROG.nome||'PEA')+(P.ano?' '+P.ano:'')],['Ciclo',PROG.ini?fmt(PROG.ini)+' a '+fmt(PROG.fim):'—'],
   ['Orçamento PEA (informado pelo usuário)',PROG.total>0?brl(PROG.total):'não informado'],
-  ['Orçamento das obras do relatório',brl(totO)],['Total gasto (notas e despesas)',brl(totG)],['Saldo das obras (orçamento − gasto)',brl(totO-totG)],
+  ['Orçamento das obras do relatório',brl(totO)],['Notas e despesas',brl(somaV(L.filter(l=>!ehMed(l))))],['Medições',brl(somaV(L.filter(ehMed)))],['Total gasto (notas + medições)',brl(totG)],['Saldo das obras (orçamento − gasto)',brl(totO-totG)],
   ...(PROG.total>0?[['Saldo do PEA (PEA − gasto de todas as obras)',brl(PROG.total-LANC.reduce((s,l)=>s+(+l.valor||0),0))]]:[]),
-  ['Obras no relatório',String(obras.length)],['Notas / despesas',String(L.length)],['Fotos',String(fotos.length)],['Gerado em',new Date().toLocaleString('pt-BR')]]};
- return xlsxBlob([prog,res,desp,its,grp,fot]);
+  ['Obras no relatório',String(obras.length)],['Lançamentos: notas e despesas',String(L.filter(l=>!ehMed(l)).length)],['Lançamentos: medições',String(L.filter(ehMed).length)],['Fotos',String(fotos.length)],['Gerado em',new Date().toLocaleString('pt-BR')]]};
+ return xlsxBlob([prog,res,desp,meds,its,grp,fot]);
 
 }
 
@@ -606,6 +676,7 @@ function vObras(){return vObras0().replace('</div></div><div class="sec">',`</di
 function acoesFicha(o){
  return`<div class="hx-qa"><button class="btn" onclick="S.tab='fot';renderKeep();setTimeout(()=>{const e=document.getElementById('fup');if(e)e.scrollIntoView({behavior:'smooth'})},60)">📷 Fotos</button>
  <button class="btn sec" onclick="S.tab='lanc';S.despOpen=true;renderKeep();setTimeout(()=>{const e=document.querySelector('.hx-add');if(e)e.scrollIntoView({behavior:'smooth'})},60)">💰 Lançar despesa</button>
+ <button class="btn sec" onclick="abrirMedicao()">📏 Lançar medição</button>
  <button class="btn sec" onclick="formAvanco('${o.id}')">📈 Avanço</button>
  <button class="btn sec" onclick="abrirEnviar('${o.id}')">📤 Enviar</button>
  <button class="btn sec" onclick="formObra('${o.id}')">✏️ Editar</button></div>`;

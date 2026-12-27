@@ -330,6 +330,13 @@ html,body{-webkit-text-size-adjust:100%}
 .hx-prev figure a{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer}
 .hx-add{background:#f6f9f2;border:1px solid #d6e6c3;border-radius:12px;padding:10px 12px;margin-bottom:12px}
 .hx-add summary{font-weight:700;cursor:pointer;color:#2f5a12;padding:4px 0}
+.hx-sm{margin:4px 0 12px}
+.hx-smb{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#e3e8ee}.hx-smb i:first-child{background:#2f6fb5}.hx-smb i:last-child{background:#e08a1e}
+.hx-smg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.hx-smg>div{border:1px solid var(--ln);border-left:4px solid #2f6fb5;border-radius:10px;padding:8px 10px;background:#fff;min-width:0}.hx-smg .med{border-left-color:#e08a1e}
+.hx-smg span,.hx-smg small{display:block;font-size:12px;color:var(--mut)}.hx-smg b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.hx-smg .tot{grid-column:1/-1;border-left-color:#3b4a57;display:flex;justify-content:space-between;align-items:center;background:#f4f7fa}.hx-smg .tot span{font-weight:600}
+.hx-md{display:block;min-width:190px;font-size:12px;color:var(--mut)}
+.hx-sec td{background:#f0f4f8;font-weight:700}
 .hx-lx{white-space:nowrap}.hx-lx a{cursor:pointer;margin-left:8px;color:#5d6773}
 .hx-qa{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .hx-qa .btn{padding:10px 14px}
@@ -418,7 +425,7 @@ const dd=(a,b)=>Math.round((D(b)-D(a))/864e5);
 const addDays=(s,n)=>{const d=D(s);d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const fmt=d=>d?d.split('-').reverse().join('/'):'—';
 const fmtS=d=>d?d.split('-').reverse().slice(0,2).join('/'):'—';
-const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:2});
+const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:Number.isInteger(Number(n||0))?0:2,maximumFractionDigits:2});
 const brlK=n=>{n=Number(n||0);const a=Math.abs(n),s=n<0?'-':'';if(a>=1e6)return s+'R$ '+(a/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';if(a>=1e3)return s+'R$ '+(a/1e3).toLocaleString('pt-BR',{maximumFractionDigits:a>=1e5?0:1})+' mil';return s+'R$ '+a.toLocaleString('pt-BR',{maximumFractionDigits:0})};
 const pc=(n,d=0)=>(n==null||!isFinite(n))?'—':n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
 const n1=n=>(n==null||!isFinite(n))?'—':n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -869,7 +876,7 @@ function sheetsFromData(blank){
  return[prog,
   {name:'Obras',head:H_OBRAS,widths:[12,14,42,46,22,24,16,16,20],types:['t','t','t','t','t','t','d','d','m'],lists:{1:tipos},rows:blank?[]:OBRAS.map(o=>[o.id,tn(o.tipo),o.nome,o.local,o.area,o.emp,o.ini,o.fim,o.orc])},
   {name:'Avanço',head:H_ATT,widths:[14,14,14,18,50],types:['t','d','n','t','t'],lists:{3:['Em andamento','Parada','Concluída']},rows:blank?[]:ATT.map(a=>[a.obra,a.data,a.pct,a.status,a.obs||''])},
-  {name:'Gastos',head:H_LANC,widths:[14,14,40,16,36,26,16,14],types:['t','d','t','t','t','t','m','t'],lists:{3:GRUPOS},rows:blank?[]:LANC.map(l=>[l.obra,l.data,l.item,l.grupo,'',l.forn||'',l.valor,l.nf||''])},
+  {name:'Gastos',head:H_LANC,widths:[14,14,40,16,36,26,16,14],types:['t','d','t','t','t','t','m','t'],lists:{3:GRUPOS},rows:blank?[]:LANC.map(l=>[l.obra,l.data,l.item,l.grupo,medTxt(l),l.forn||'',l.valor,l.nf||''])},
   {name:'Ocorrências',head:H_OC,widths:[14,14,50,14,46,14,14],types:['t','d','t','t','t','d','t'],lists:{3:['Baixa','Média','Alta'],6:['Aberta','Resolvida']},rows:blank?[]:OC.map(x=>[x.obra,x.data,x.desc,x.crit,x.acao,x.prazo,x.status])},
   {name:'Instruções',widths:[110],types:['t'],rows:[['Preencha as abas e mantenha os títulos das colunas (o Habitat reconhece pelos títulos, não pela posição).'],['Programa: orçamento único do programa (PEA) e o período do ano fiscal (julho a junho).'],['Obras: uma linha por obra. ID único e fixo (ex.: BAN-001); é também o nome da subpasta de fotos.'],['Avanço: uma linha por atualização da obra (data, % acumulado, situação).'],['Gastos: uma linha por lançamento. "Item" agrupa as medições (ex.: "Porcelanato e argamassa"); "Grupo" = Material, Mão de obra, Serviço, Equipamento, Locação, Projeto ou Outros.'],['Ocorrências: problemas e pendências da obra, com criticidade, ação e prazo.'],['Datas: dd/mm/aaaa. Valores em reais, só números. Não coloque nomes de pessoas.'],['Depois: Habitat → Obras → Dados → Carregar planilha.']]}];
 }
@@ -1843,7 +1850,7 @@ function vFicha(){
   const L=c.ocs.filter(z=>f==='Todas'||(f==='Abertas'?z.status==='Aberta':z.status==='Resolvida')).sort((a,b)=>a.data<b.data?1:-1);
   h+=L.length?`<div class="tw"><table><thead><tr><th>Data</th><th>Criticidade</th><th>Descrição</th><th>Ação</th><th>Prazo</th><th>Status</th></tr></thead><tbody>${L.map(z=>`<tr id="oc_${z.id}" class="${S.hlOc===z.id?'hl':''}"><td>${fmt(z.data)}</td><td><span class="ocb ${z.crit==='Alta'?'r':z.crit==='Média'?'y':'n'}">${z.crit}</span></td><td>${esc(z.desc)}</td><td>${esc(z.acao)}</td><td class="${z.status==='Aberta'&&z.prazo<S.hoje?'neg':''}">${fmt(z.prazo)}</td><td>${z.status==='Aberta'?'🔴 Aberta':'✅ Resolvida'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhuma ocorrência.</div>'}
  else if(tab==='lanc'){const f=S.sel.item,L=c.itens.filter(l=>!f||itemBase(l.item)===f).slice().reverse(),tot=L.reduce((s,l)=>s+Number(l.valor),0);
-  h+=despForm(o)+(f?`<div class="chips"><button class="chip on" onclick="selItem(null)">Item: ${esc(f)} ✕</button><span class="mut"> ${L.length} lançamento(s) · ${brl(tot)}</span></div>`:'')+(L.length?`<div class="tw"><table><thead><tr><th>Data</th><th>Item</th><th>Grupo</th><th>Fornecedor</th><th>NF</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(l=>`<tr><td>${fmt(l.data)}</td><td>${esc(l.item)}</td><td><i class="gdot" style="background:${GCOR[l.grupo]||'#8a94a6'}"></i>${esc(l.grupo)}</td><td>${esc(l.forn||'—')}</td><td>${esc(l.nf||'—')}</td><td class="num">${brl(l.valor)}</td><td class="hx-lx">${l.foto?`<a title="Ver comprovante" onclick="verComprovante('${l.id}')">🧾</a>`:''}${l.src==='app'?`<a title="Excluir" onclick="excluirDespesa('${l.id}')">✕</a>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="5"><b>Total</b></td><td class="num"><b>${brl(tot)}</b></td><td></td></tr></tfoot></table></div>`:'<div class="empty">Sem lançamentos.</div>')}
+  h+=despForm(o)+medForm(o)+(f?`<div class="chips"><button class="chip on" onclick="selItem(null)">Item: ${esc(f)} ✕</button><span class="mut"> ${L.length} lançamento(s) · ${brl(tot)}</span></div>`:'')+(L.length?somaTipos(L,true)+`<div class="tw"><table><thead><tr><th>Data</th><th>Item</th><th>Grupo</th><th>Fornecedor</th><th>NF</th><th class="num">Valor</th><th></th></tr></thead><tbody>${[['nota','🧾 Notas e despesas',L.filter(l=>!ehMed(l))],['med','📏 Medições',L.filter(ehMed)]].filter(g=>g[2].length).map(([id,tt,G])=>`<tr class="hx-sec" id="ls_${id}"><td colspan="5">${tt} (${G.length})</td><td class="num">${brl(somaV(G))}</td><td></td></tr>`+G.map(l=>`<tr><td>${fmt(l.data)}</td><td>${esc(l.item)}${l.med?`<span class="hx-md">${esc(medTxt(l,true))}</span>`:''}</td><td><i class="gdot" style="background:${GCOR[l.grupo]||'#8a94a6'}"></i>${esc(l.grupo)}</td><td>${esc(l.forn||'—')}</td><td>${esc(l.nf||'—')}</td><td class="num">${brl(l.valor)}</td><td class="hx-lx">${l.foto?`<a title="Ver comprovante" onclick="verComprovante('${l.id}')">🧾</a>`:''}${l.src==='app'?`<a title="Excluir" onclick="excluirDespesa('${l.id}')">✕</a>`:''}</td></tr>`).join('')).join('')}</tbody><tfoot><tr><td colspan="5"><b>Total (notas + medições)</b></td><td class="num"><b>${brl(tot)}</b></td><td></td></tr></tfoot></table></div>`:'<div class="empty">Sem lançamentos.</div>')}
  else if(tab==='fot'){const pf=S.photoF;
   const locs=[...new Set(fot.map(f=>f.legenda||''))];
   h+=fotUp(o);
