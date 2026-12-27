@@ -305,7 +305,7 @@ function despForm(o){
  <label>Quantidade / unidade<input id="dp_qtd" placeholder="ex.: 30 m², 12 sacos" value="${esc(d.qtd||'')}"></label>
  <label class="w2">Itens da nota (um por linha, opcional)<textarea id="dp_itens" rows="2" placeholder="Cimento CP-II 50kg — 10 un — R$ 380,00">${esc(d.itens||'')}</textarea></label>
  <input type="hidden" id="dp_chave" value="${esc(d.chave||'')}">
- </div><div class="hx-act"><span class="tsp"></span><button class="btn" id="dp_btn" onclick="salvarDespesa('${o.id}')">Lançar e abater do orçamento</button></div></details>`;
+ </div><div class="hx-act"><button class="btn sec" id="dp_desc" onclick="descartarNota()">✕ Descartar nota</button><span class="tsp"></span><button class="btn" id="dp_btn" onclick="salvarDespesa('${o.id}')">Lançar e abater do orçamento</button></div></details>`;
 }
 function itensDaNota(tx){
  const out=[];
@@ -315,12 +315,20 @@ function itensDaNota(tx){
  return out.slice(0,40);
 }
 function dpSet(k,v){const e=document.getElementById('dp_'+k);if(e&&v!=null&&v!==''){e.value=v;e.classList.add('hx-lido')}}
-function limparNota(){if(S.dp&&S.dp.url)try{URL.revokeObjectURL(S.dp.url)}catch(e){}S.dp={};renderKeep()}
+/* descarta só a nota em andamento (as já lançadas não mudam) e volta ao início do lançamento */
+function descartarNota(){
+ dpGuarda();const d=S.dp||{};
+ if((d.blob||['valor','item','forn','cnpj','nf','qtd','itens'].some(k=>String(d[k]||'').trim()))&&!confirm('Descartar esta nota? Ela ainda não foi lançada. As despesas já lançadas continuam na lista.'))return;
+ S.despOpen=true;limparNota();const e=document.querySelector('.hx-add');if(e)e.scrollIntoView({block:'start'});
+ toast('Nota descartada. Pode escanear de novo.');
+}
+function limparNota(){S.dpRun=(S.dpRun||0)+1;if(S.dp&&S.dp.url)try{URL.revokeObjectURL(S.dp.url)}catch(e){}S.dp={};renderKeep()}
 function dpGuarda(){const g=k=>{const e=document.getElementById('dp_'+k);return e?e.value:undefined};if(g('data')===undefined)return;
  S.dp=Object.assign(S.dp||{},{data:g('data'),valor:g('valor'),item:g('item'),grupo:g('grupo'),forn:g('forn'),cnpj:g('cnpj'),nf:g('nf'),pag:g('pag'),qtd:g('qtd'),itens:g('itens'),chave:g('chave')})}
 async function lerNota(file,scan){
- if(!file)return;dpGuarda();S.despOpen=true;
- const st=t=>{S.dp.st=t;const e=$('dp_st');if(e)e.textContent=t};
+ if(!file)return;dpGuarda();S.dp=S.dp||{};S.despOpen=true;
+ const my=S.dpRun=(S.dpRun||0)+1,saiu=()=>my!==S.dpRun; // descartada ou trocada: a leitura antiga não escreve mais nada
+ const st=t=>{if(saiu())return;S.dp.st=t;const e=$('dp_st');if(e)e.textContent=t};
  let blob=file;
  try{
   if(isPdf(file)){st('Abrindo o PDF…');blob=await pdfToImage(file)}
@@ -328,10 +336,12 @@ async function lerNota(file,scan){
    if(window.QualFoto&&!(await QualFoto.checar(file,{refazer:()=>{const i=document.querySelector('.hx-cam input[capture][onchange^="lerNota"]');if(i)i.click()}}))){st('Tire outra foto da nota.');return}
    const b=await DocScanner.open(file);if(!b){st('Escaneamento cancelado.');return}blob=b}
  }catch(e){blob=file}
+ if(saiu())return;
  if(S.dp.url)try{URL.revokeObjectURL(S.dp.url)}catch(e){}
  S.dp.blob=blob;S.dp.url=URL.createObjectURL(blob);S.dp.nome=file.name||'nota.jpg';
  const pv=$('dp_prev');if(pv)pv.innerHTML=`<figure><img src="${S.dp.url}" alt=""><a onclick="limparNota()">✕</a></figure>`;
  let img;try{img=await loadImage(blob)}catch(e){st('Não consegui abrir a imagem. Preencha à mão.');return}
+ if(saiu())return;
  st('Procurando o QR code da nota…');
  let qr=null;try{qr=parseNfceQr(findQr(img))}catch(e){}
  if(qr){dpSet('cnpj',fmtCnpj(qr.cnpj));dpSet('nf',qr.numero);dpSet('chave',qr.chave);if(qr.dataIso)dpSet('data',qr.dataIso);if(qr.valor)dpSet('valor',String(qr.valor).replace('.',','))}
@@ -340,7 +350,7 @@ async function lerNota(file,scan){
   const w=await getWorker(m=>{if(m.status==='recognizing text')st('Lendo o texto da nota… '+Math.round(100*m.progress)+'%');else if(/load/.test(m.status))st('Preparando a leitura (só na primeira vez)…')});
   const sc=Math.min(2000/img.naturalWidth,9000/img.naturalHeight);
   const c=binarize(toCanvas(img,Math.max(img.naturalWidth,img.naturalHeight)*sc,true));
-  const {data}=await withTimeout(w.recognize(c),90000);
+  const {data}=await withTimeout(w.recognize(c),90000);if(saiu())return;
   const tx=data.text||'',r=tx.replace(/\s/g,'').length>=30?parseReceiptText(tx):{};
   if(!qr||!qr.cnpj)dpSet('cnpj',r.cnpj);if(!(qr&&qr.valor))dpSet('valor',r.valor!=null?String(r.valor).replace('.',','):'');if(!(qr&&qr.dataIso))dpSet('data',r.data);
   dpSet('forn',r.estabelecimento);
@@ -359,7 +369,7 @@ async function salvarDespesa(obra){
  const valor=numOf(d.valor),item=(d.item||'').trim()||(d.forn?('Nota '+(d.nf||'')+' · '+d.forn).trim():''),data=d.data;
  if(!(valor>0)){toast('Informe o valor.');return}if(!item){toast('Informe o item ou o fornecedor.');return}if(!data){toast('Informe a data.');return}
  const l={id:'l'+(CNT++)+'u'+Date.now().toString(36),obra,data,item,grupo:d.grupo||'Material',forn:(d.forn||'').trim(),valor,nf:(d.nf||'').trim(),cnpj:(d.cnpj||'').trim(),chave:d.chave||'',pag:d.pag||'',qtd:(d.qtd||'').trim(),itens:(d.itens||'').trim(),src:'app',lancEm:new Date().toISOString()};
- const b=$('dp_btn');
+ const b=$('dp_btn'),bd=$('dp_desc');S.dpRun=(S.dpRun||0)+1;if(bd)bd.disabled=true;
  if(d.blob){if(b){b.disabled=true;b.textContent='Gravando o comprovante…'}
   const nv=await processarFotos([d.blob],{obra,etapa:'Nota fiscal',data,legenda:item,nota:`${item} · ${brl(valor)}${l.nf?' · NF '+l.nf:''}${l.forn?' · '+l.forn:''}`,camera:false,gps:true});
   nv.forEach(f=>{f.lanc=l.id;FOT.push(f)});l.foto=nv[0]&&nv[0].id}
