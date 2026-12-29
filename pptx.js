@@ -33,7 +33,7 @@ function fundoCapa(){ // gradiente do modelo, desenhado no aparelho
  x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=2;for(let i=0;i<9;i++){x.beginPath();x.arc(1600,900,260+i*90,Math.PI,1.5*Math.PI);x.stroke()}
  return c.toDataURL('image/png');
 }
-const logo=()=>{try{return localStorage.getItem(LOGO_KEY)||''}catch(e){return''}};
+const logo=()=>{try{return localStorage.getItem(LOGO_KEY)||window.HAB_LOGO_PADRAO||''}catch(e){return window.HAB_LOGO_PADRAO||''}};
 window.escolherLogoApresentacao=function(){
  const i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg';
  i.onchange=async()=>{const f=i.files[0];if(!f)return;const d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
@@ -67,7 +67,37 @@ async function aplicarTema(blob){
  return await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 
-window.gerarPptx=async function(){
+/* fotos anexadas na hora de gerar (só nesta sessão; não vão para os dados) */
+const ANEXO={};
+async function reduzir(file,max){ // foto anexada → JPEG de até max px (slide nítido sem pesar)
+ const url=URL.createObjectURL(file);try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+  const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}catch(e){return null}finally{URL.revokeObjectURL(url)}
+}
+const cssD=document.createElement('style');cssD.textContent=`.px-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,22,30,.5);display:flex;align-items:center;justify-content:center;padding:12px}
+.px-m{background:#fff;color:#1c2433;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);padding:18px 20px;width:min(640px,96vw);max-height:90vh;display:flex;flex-direction:column;font:14px Segoe UI,Roboto,Arial,sans-serif}
+.px-m h2{margin:0 0 4px;font-size:19px}.px-m p{margin:0 0 10px;color:#5d6773;font-size:13px}
+.px-l{overflow:auto;border:1px solid #e3e8ee;border-radius:12px}.px-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #eef2f5}.px-r:last-child{border:0}
+.px-r b{flex:1;font-size:13.5px;font-weight:600}.px-r span{color:#5d6773;font-size:12px;white-space:nowrap}
+.px-r label{border:1px solid #257226;color:#257226;border-radius:9px;padding:4px 10px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}.px-r input{display:none}
+.px-a{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;align-items:center;flex-wrap:wrap}.px-a .sp{flex:1}
+.px-a button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}.px-a .ok{background:#257226;color:#fff}.px-a .no{background:#eef2f5;color:#1c2433}
+.px-ck{display:flex;gap:8px;align-items:center;font-size:13px;color:#1c2433}`;document.head.appendChild(cssD);
+window.gerarPptx=function(){
+ if(!OBRAS.length){toast('Não há obras para gerar o PowerPoint.');return}
+ const L=model().list.slice().sort((a,b)=>b.o.orc-a.o.orc);
+ const nF=id=>FOT.filter(f=>f.obra===id&&f.src&&!/^data:image\/svg/.test(f.src)).length;
+ const d=document.createElement('div');d.className='px-bg';d.onclick=e=>{if(e.target===d)d.remove()};
+ const linha=({o})=>`<div class="px-r"><b>${esc(o.nome)}</b><span id="px_n_${o.id}">${nF(o.id)} foto(s)${(ANEXO[o.id]||[]).length?' + '+ANEXO[o.id].length+' anexada(s)':''}</span><label>📎 Anexar fotos<input type="file" accept="image/*" multiple data-o="${o.id}"></label></div>`;
+ d.innerHTML=`<div class="px-m"><h2>⬇ PowerPoint · modelo Usiminas</h2><p>Cada obra com foto ganha um slide com os números dela e as fotos. Para fotos nítidas, anexe as originais (por exemplo, as do zip que o Max manda): as do link são miniaturas.</p>
+ <div class="px-l">${L.map(linha).join('')}</div>
+ <div class="px-a"><label class="px-ck"><input type="checkbox" id="px_fo" checked> Slide de fotos por obra</label><span class="sp"></span><button class="no" id="px_x">Cancelar</button><button class="ok" id="px_ok">Gerar PowerPoint</button></div></div>`;
+ document.body.appendChild(d);
+ d.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>{const id=i.dataset.o;ANEXO[id]=(ANEXO[id]||[]).concat(Array.from(i.files||[]));const e=d.querySelector('#px_n_'+CSS.escape(id));if(e)e.textContent=`${nF(id)} foto(s) + ${ANEXO[id].length} anexada(s)`;i.value=''});
+ d.querySelector('#px_x').onclick=()=>d.remove();
+ d.querySelector('#px_ok').onclick=()=>{const fo=d.querySelector('#px_fo').checked;d.remove();gerar({fotosObra:fo})};
+};
+async function gerar(OPT){
  if(!OBRAS.length){toast('Não há obras para gerar o PowerPoint.');return}
  toast('Gerando o PowerPoint…');
  try{await carregar()}catch(e){toast('Sem internet na 1ª vez: '+e.message+'.');return}
@@ -224,16 +254,28 @@ window.gerarPptx=async function(){
    {x:0.55,y:Y0,w:12.2,colW:[1.1,1.1,3.0,4.0,1.5,1.5],fontFace:FONTE,fontSize:10.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.36});
  }
 
- /* 9. fotos */
- const F=FOT.filter(f=>OBRAS.some(o=>o.id===f.obra)&&f.src&&!/^data:image\/svg/.test(f.src)).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1).slice(0,8);
- if(F.length){
-  s=slide('Campo','Fotos recentes','Miniaturas · as originais em alta vão no .zip do relatório');
-  const cw=2.88,ch=1.85;
-  for(let i=0;i<F.length;i++){
-   const d=await fotoData(F[i]);if(!d)continue;
-   const x=0.55+(i%4)*(cw+0.22),y=Y0+Math.floor(i/4)*(ch+0.48);
-   s.addImage({data:d,x,y,w:cw,h:ch,sizing:{type:'cover',w:cw,h:ch}});
-   s.addText(`${F[i].obra} · ${fmt(F[i].data)}${F[i].legenda?' · '+F[i].legenda:''}`,{x,y:y+ch+0.04,w:cw,h:0.3,fontFace:FONTE,fontSize:10.5,color:T.mut,margin:0});
+ /* 9. fotos por obra: um slide por local, com os números dela e as fotos (anexadas primeiro) */
+ if(OPT.fotosObra){
+  const temF=f=>f.src&&!/^data:image\/svg/.test(f.src);
+  for(const {o,c} of Lo){
+   const dados=FOT.filter(f=>f.obra===o.id&&temF(f)).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1);
+   const imgs=[];for(const f of (ANEXO[o.id]||[])){const d=await reduzir(f,1600);if(d)imgs.push({d,t:f.name.replace(/\.[^.]+$/,'')})}
+   for(const f of dados){if(imgs.length>=8)break;const d=await fotoData(f);if(d)imgs.push({d,t:`${fmt(f.data)}${f.legenda?' · '+f.legenda:''}`})}
+   if(!imgs.length)continue;
+   const q=PZ.R.find(z=>z.x.o.id===o.id),pz=q?q.p:null;
+   for(let k=0;k<imgs.length;k+=4){
+    s=slide('Obra · '+o.id,o.nome+(k?' (continuação)':''),`${c.status} · prazo ${fmt(o.fim)}${o.local?' · '+o.local:''}`);
+    const kp=[['Orçamento',brl(o.orc)],['Gasto',brl(c.gasto)+' · '+pc(c.consumo,0)],['Execução física',c.avanco+'%'+(c.status==='Em andamento'?' (previsto '+c.esperado+'%)':'')],
+     ['Prazo',pz&&pz.d!=null?habDTxt(pz.d)+(pz.d>0?' adiantada':pz.d<0?' de atraso':''):'sem dado'],['Situação',ST[c.cor]||c.status]];
+    kp.forEach(([r,v],i)=>{const y=Y0+i*0.9;s.addShape(p.ShapeType.roundRect,{x:0.55,y,w:3.5,h:0.78,fill:{color:T.card},line:{color:T.ln},rectRadius:0.08});
+     s.addShape(p.ShapeType.rect,{x:0.55,y:y+0.14,w:0.05,h:0.5,fill:{color:i===3&&pz&&pz.d<0||i===4&&c.cor==='r'?T.r:T.acc},line:{type:'none'}});
+     s.addText(r,{x:0.75,y:y+0.06,w:3.2,h:0.26,fontFace:FONTE,fontSize:10.5,color:T.mut,margin:0});
+     s.addText(v,{x:0.75,y:y+0.32,w:3.2,h:0.38,fontFace:FONTE,fontSize:15,bold:true,color:i===4?(corTx[c.cor]||T.dk):T.dk,margin:0,fit:'shrink'})});
+    const P4=imgs.slice(k,k+4),n4=P4.length,AW=8.6,AH=4.4,cols=n4===1?1:2,rows=n4<=2?1:2,cw=(AW-(cols-1)*0.2)/cols,ch=(AH-rows*0.3-(rows-1)*0.05)/rows;
+    P4.forEach((im,i)=>{const x=4.35+(i%cols)*(cw+0.2),y=Y0+Math.floor(i/cols)*(ch+0.35);
+     s.addImage({data:im.d,x,y,w:cw,h:ch,sizing:{type:'cover',w:cw,h:ch},rounding:false});
+     s.addText(im.t||'',{x,y:y+ch+0.03,w:cw,h:0.26,fontFace:FONTE,fontSize:10,color:T.mut,margin:0})});
+   }
   }
  }
 
@@ -243,5 +285,5 @@ window.gerarPptx=async function(){
  const file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
  if(isMob()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome});return}catch(e){if(e&&e.name==='AbortError')return}}
  save(blob,nome);toast('PowerPoint pronto: '+nome);
-};
+}
 })();
