@@ -33,7 +33,7 @@ function fundoCapa(){ // gradiente do modelo, desenhado no aparelho
  x.strokeStyle='rgba(255,255,255,.06)';x.lineWidth=2;for(let i=0;i<9;i++){x.beginPath();x.arc(1600,900,260+i*90,Math.PI,1.5*Math.PI);x.stroke()}
  return c.toDataURL('image/png');
 }
-const logo=()=>{try{return localStorage.getItem(LOGO_KEY)||''}catch(e){return''}};
+const logo=()=>{try{return localStorage.getItem(LOGO_KEY)||window.HAB_LOGO_PADRAO||''}catch(e){return window.HAB_LOGO_PADRAO||''}};
 window.escolherLogoApresentacao=function(){
  const i=document.createElement('input');i.type='file';i.accept='image/png,image/jpeg';
  i.onchange=async()=>{const f=i.files[0];if(!f)return;const d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f)});
@@ -67,7 +67,45 @@ async function aplicarTema(blob){
  return await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 
-window.gerarPptx=async function(){
+/* fotos anexadas na hora de gerar (só nesta sessão; não vão para os dados) */
+const ANEXO={};
+async function reduzir(file,max){ // foto anexada → JPEG de até max px (slide nítido sem pesar)
+ const url=URL.createObjectURL(file);try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=url});
+  const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}catch(e){return null}finally{URL.revokeObjectURL(url)}
+}
+const cssD=document.createElement('style');cssD.textContent=`.px-bg{position:fixed;inset:0;z-index:9999;background:rgba(15,22,30,.5);display:flex;align-items:center;justify-content:center;padding:12px}
+.px-m{background:#fff;color:#1c2433;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);padding:18px 20px;width:min(640px,96vw);max-height:90vh;display:flex;flex-direction:column;font:14px Segoe UI,Roboto,Arial,sans-serif}
+.px-m h2{margin:0 0 4px;font-size:19px}.px-m p{margin:0 0 10px;color:#5d6773;font-size:13px}
+.px-l{overflow:auto;border:1px solid #e3e8ee;border-radius:12px}.px-r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #eef2f5}.px-r:last-child{border:0}
+.px-r b{flex:1;font-size:13.5px;font-weight:600}.px-r span{color:#5d6773;font-size:12px;white-space:nowrap}
+.px-r label{border:1px solid #257226;color:#257226;border-radius:9px;padding:4px 10px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}.px-r input{display:none}
+.px-a{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;align-items:center;flex-wrap:wrap}.px-a .sp{flex:1}
+.px-a button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer}.px-a .ok{background:#257226;color:#fff}.px-a .no{background:#eef2f5;color:#1c2433}
+.px-ck{display:flex;gap:8px;align-items:center;font-size:13px;color:#1c2433}`;document.head.appendChild(cssD);
+window.gerarPptx=function(){
+ if(!OBRAS.length){toast('Não há obras para gerar o PowerPoint.');return}
+ const L=model().list.slice().sort((a,b)=>b.o.orc-a.o.orc);
+ const nF=id=>FOT.filter(f=>f.obra===id&&f.src&&!/^data:image\/svg/.test(f.src)).length;
+ const d=document.createElement('div');d.className='px-bg';d.onclick=e=>{if(e.target===d)d.remove()};
+ const linha=({o})=>`<div class="px-r"><b>${esc(o.nome)}</b><span id="px_n_${o.id}">${nF(o.id)} foto(s)${(ANEXO[o.id]||[]).length?' + '+ANEXO[o.id].length+' anexada(s)':''}</span><label>📎 Anexar fotos<input type="file" accept="image/*" multiple data-o="${o.id}"></label></div>`;
+ d.innerHTML=`<div class="px-m"><h2>⬇ PowerPoint · modelo Usiminas</h2><p>Cada obra com foto ganha um slide com os números dela e as fotos. Para fotos nítidas, anexe as originais (por exemplo, as do zip que o Max manda): as do link são miniaturas.</p>
+ <div class="px-l">${L.map(linha).join('')}</div>
+ <div class="px-a"><label class="px-ck"><input type="checkbox" id="px_fo" checked> Slide de fotos por obra</label><span class="sp"></span><button class="no" id="px_x">Cancelar</button><button class="ok" id="px_ok">Gerar PowerPoint</button></div></div>`;
+ document.body.appendChild(d);
+ d.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>{const id=i.dataset.o;ANEXO[id]=(ANEXO[id]||[]).concat(Array.from(i.files||[]));const e=d.querySelector('#px_n_'+CSS.escape(id));if(e)e.textContent=`${nF(id)} foto(s) + ${ANEXO[id].length} anexada(s)`;i.value=''});
+ d.querySelector('#px_x').onclick=()=>d.remove();
+ d.querySelector('#px_ok').onclick=()=>{const fo=d.querySelector('#px_fo').checked;d.remove();gerar({fotosObra:fo})};
+};
+
+/* Ícone do assunto no canto superior direito de cada slide (pedido do Victor).
+   Desenhos da biblioteca Lucide (licença ISC, https://lucide.dev). */
+const ICONES_SVG={"hard-hat": "<path d=\"M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5\" /> <path d=\"M14 6a6 6 0 0 1 6 6v3\" /> <path d=\"M4 15v-3a6 6 0 0 1 6-6\" /> <rect x=\"2\" y=\"15\" width=\"20\" height=\"4\" rx=\"1\" />", "wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\" /> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\" />", "trending-up": "<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\" /> <polyline points=\"16 7 22 7 22 13\" />", "construction": "<rect x=\"2\" y=\"6\" width=\"20\" height=\"8\" rx=\"1\" /> <path d=\"M17 14v7\" /> <path d=\"M7 14v7\" /> <path d=\"M17 3v3\" /> <path d=\"M7 3v3\" /> <path d=\"M10 14 2.3 6.3\" /> <path d=\"m14 6 7.7 7.7\" /> <path d=\"m8 6 8 8\" />", "calendar-clock": "<path d=\"M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5\" /> <path d=\"M16 2v4\" /> <path d=\"M8 2v4\" /> <path d=\"M3 10h5\" /> <path d=\"M17.5 17.5 16 16.3V14\" /> <circle cx=\"16\" cy=\"16\" r=\"6\" />", "hand-coins": "<path d=\"M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17\" /> <path d=\"m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9\" /> <path d=\"m2 16 6 6\" /> <circle cx=\"16\" cy=\"9\" r=\"2.9\" /> <circle cx=\"6\" cy=\"5\" r=\"3\" />", "clipboard-list": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\" /> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\" /> <path d=\"M12 11h4\" /> <path d=\"M12 16h4\" /> <path d=\"M8 11h.01\" /> <path d=\"M8 16h.01\" />", "banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" /> <circle cx=\"12\" cy=\"12\" r=\"2\" /> <path d=\"M6 12h.01M18 12h.01\" />", "receipt": "<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\" /> <path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\" /> <path d=\"M12 17.5v-11\" />", "camera": "<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />"};
+function icoPng(n,cor){return new Promise(res=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24" fill="none" stroke="#${cor}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${ICONES_SVG[n]}</svg>`;
+ const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,0,0,256,256);res(c.toDataURL('image/png'))};im.onerror=()=>res(null);
+ im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+async function icones(){const R={};for(const n of Object.keys(ICONES_SVG)){R[n]=await icoPng(n,T.pri);R[n+'_b']=await icoPng(n,'FFFFFF')}return R}
+async function gerar(OPT){
  if(!OBRAS.length){toast('Não há obras para gerar o PowerPoint.');return}
  toast('Gerando o PowerPoint…');
  try{await carregar()}catch(e){toast('Sem internet na 1ª vez: '+e.message+'.');return}
@@ -80,6 +118,7 @@ window.gerarPptx=async function(){
  const lanc=LANC.filter(l=>OBRAS.some(o=>o.id===l.obra)).sort((a,b)=>(b.data||'')>(a.data||'')?1:-1);
  const LG=logo();
  const PZ=window.habPrazoTotal?habPrazoTotal(L):{R:[],d:null,EV:0,AC:0,dif:0,bases:[]};
+ const IC=await icones();
 
  const p=new PptxGenJS();p.layout='LAYOUT_WIDE';p.title='Habitat — painel de obras';p.subject='Posição em '+hoje;p.company='Habitat';if(de)p.author=de;
  p.theme={headFontFace:FONTE,bodyFontFace:FONTE};
@@ -92,7 +131,10 @@ window.gerarPptx=async function(){
   {placeholder:{options:{name:'kicker',type:'body',x:0.55,y:1.0,w:10.2,h:0.28,fontFace:FONTE,fontSize:10,bold:true,color:T.acc,charSpacing:1.5,margin:0},text:''}},
   {placeholder:{options:{name:'title',type:'title',x:0.55,y:1.28,w:11.4,h:0.6,fontFace:FONTE,fontSize:25,bold:true,color:T.dk,margin:0,valign:'middle',align:'left'},text:''}}],
   slideNumber:{x:12.3,y:7.08,w:0.5,h:0.24,fontFace:FONTE,fontSize:8.5,color:T.mut,align:'right'}});
- const slide=(k,t,sub)=>{const s=p.addSlide({masterName:'CONTEUDO'});s.addText(k.toUpperCase(),{placeholder:'kicker'});s.addText(t,{placeholder:'title'});
+ const ico=(s,n,esc)=>{const d=IC[n+(esc?'_b':'')];if(!d)return;const x=12.05,y=0.4,w=0.74;
+  s.addShape(p.ShapeType.roundRect,{x,y,w,h:w,rectRadius:0.16,fill:{color:esc?'FFFFFF':'EEF5E3',transparency:esc?82:0},line:{color:esc?'FFFFFF':'D6E8BF',width:1,transparency:esc?60:0}});
+  s.addImage({data:d,x:x+0.15,y:y+0.15,w:w-0.3,h:w-0.3,altText:n})};
+ const slide=(k,t,sub,ic)=>{const s=p.addSlide({masterName:'CONTEUDO'});s.addText(k.toUpperCase(),{placeholder:'kicker'});s.addText(t,{placeholder:'title'});if(ic)ico(s,ic);
   if(sub)s.addText(sub,{x:0.55,y:1.9,w:12.2,h:0.32,fontFace:FONTE,fontSize:13,color:T.mut,margin:0});return s};
  const Y0=2.35,HC=4.6; // início e altura útil do conteúdo
  const kpi=(s,x,y,w,rot,val,cor,sub)=>{s.addShape(p.ShapeType.roundRect,{x,y,w,h:1.25,fill:{color:T.card},line:{color:T.ln},rectRadius:0.1});
@@ -127,7 +169,7 @@ window.gerarPptx=async function(){
  };
 
  /* 1. capa */
- let s=p.addSlide({masterName:'CAPA'});
+ let s=p.addSlide({masterName:'CAPA'});ico(s,'hard-hat',true);
  s.addText('HABITAT · GESTÃO DE OBRAS',{x:0.7,y:2.3,w:9,h:0.3,fontFace:FONTE,fontSize:11.5,bold:true,color:T.capaK,charSpacing:1.5,margin:0});
  s.addText('Painel de obras',{x:0.66,y:2.72,w:11.5,h:1.1,fontFace:FONTE,fontSize:50,bold:true,color:'FFFFFF',margin:0});
  s.addText(`Posição em ${hoje}${de?' · dados enviados por '+de:''}`,{x:0.7,y:3.95,w:11,h:0.5,fontFace:FONTE,fontSize:22,color:T.capaTx,margin:0});
@@ -140,7 +182,7 @@ window.gerarPptx=async function(){
  s.addText(rodape.replace(/^Habitat · /,'')+' · gerado em '+new Date().toLocaleDateString('pt-BR'),{x:0.7,y:6.88,w:11,h:0.26,fontFace:FONTE,fontSize:9.5,color:'A9C98A',margin:0});
 
  /* 2. resumo */
- s=slide('Resumo',temPea?'Saldo do '+P.nome:'Saldo das obras',temPea?`Ciclo ${fmt(PROG.ini)} a ${fmt(PROG.fim)} · situação: ${ST[P.cor]||'—'}`:'Orçamento PEA não informado: valores pelo orçamento das obras');
+ s=slide('Resumo',temPea?'Saldo do '+P.nome:'Saldo das obras',temPea?`Ciclo ${fmt(PROG.ini)} a ${fmt(PROG.fim)} · situação: ${ST[P.cor]||'—'}`:'Orçamento PEA não informado: valores pelo orçamento das obras');ico(s,'wallet');
  kpi(s,0.55,Y0,3.05,'Orçamento',brl(base));
  kpi(s,3.8,Y0,3.05,'Gasto até hoje',brl(gasto),null,pc(pct,1)+' do orçamento');
  kpi(s,0.55,Y0+1.45,3.05,'Saldo',brl(saldo),saldo<0?T.r:T.pri);
@@ -155,7 +197,7 @@ window.gerarPptx=async function(){
  const rows=(P.rows||[]);
  if(temPea&&rows.length>1){
   const ult=rows.filter(r=>r.cumReal!=null).pop();
-  s=slide('Orçamento','Gasto mês a mês (acumulado)',`Gasto real ${ult?brl(ult.cumReal):'—'} até ${ult?mLab(ult.m):''} · planejado ${ult?brl(ult.cumPlan):'—'} · teto ${brl(P.tot)}`);
+  s=slide('Orçamento','Gasto mês a mês (acumulado)',`Gasto real ${ult?brl(ult.cumReal):'—'} até ${ult?mLab(ult.m):''} · planejado ${ult?brl(ult.cumPlan):'—'} · teto ${brl(P.tot)}`);ico(s,'trending-up');
   const lab=rows.map(r=>mLab(r.m));
   s.addChart(p.charts.LINE,[
    {name:'Gasto real',labels:lab,values:rows.map(r=>r.cumReal==null?null:R(r.cumReal))},
@@ -168,7 +210,7 @@ window.gerarPptx=async function(){
  /* 4. execução física x orçamento gasto (%) */
  const Lo=L.slice().sort((a,b)=>b.o.orc-a.o.orc),top=Lo.slice(0,11);
  const nomeCurto=x=>{const t=x.o.id+' · '+x.o.nome;return t.length>38?t.slice(0,36)+'…':t};
- s=slide('Obras','Execução física × orçamento gasto',`Total: execução ${av}% · orçamento gasto ${pc(pOrcT,0)}${pOrcT>av+10?' · gasto à frente da execução':''}${L.length>11?` · as 11 maiores de ${L.length} obras`:''}`);
+ s=slide('Obras','Execução física × orçamento gasto',`Total: execução ${av}% · orçamento gasto ${pc(pOrcT,0)}${pOrcT>av+10?' · gasto à frente da execução':''}${L.length>11?` · as 11 maiores de ${L.length} obras`:''}`);ico(s,'construction');
  const cat=['TOTAL',...top.map(nomeCurto)];
  hbar(s,{x:0.55,y:Y0,w:12.2,h:HC,cats:cat,bold:i=>i===0,ser:[{name:'Execução física',vals:[av,...top.map(x=>R(x.c.avanco))],cor:T.acc},{name:'Orçamento gasto',vals:[R(pOrcT),...top.map(x=>R(x.c.consumo))],cor:T.pri}],fmt:v=>v+'%',labW:3.6});
 
@@ -176,7 +218,7 @@ window.gerarPptx=async function(){
  const PR=PZ.R.filter(z=>z.p.d!=null).sort((a,b)=>b.x.o.orc-a.x.o.orc).slice(0,12);
  if(PR.length){
   const bt=PZ.bases.length===1?PZ.bases[0]:'cronograma de cada obra';
-  s=slide('Prazo e custo','Dias ganhos ou atrasados × orçado e gasto',`Prazo: ${PZ.d==null?'sem dado':PZ.d===0?'no prazo':habDTxt(PZ.d)+(PZ.d>0?' adiantadas':' de atraso')} (média das obras em andamento) · Custo: gasto ${PZ.dif>=0?'abaixo':'acima'} do executado em ${brl(Math.abs(PZ.dif))}`);
+  s=slide('Prazo e custo','Dias ganhos ou atrasados × orçado e gasto',`Prazo: ${PZ.d==null?'sem dado':PZ.d===0?'no prazo':habDTxt(PZ.d)+(PZ.d>0?' adiantadas':' de atraso')} (média das obras em andamento) · Custo: gasto ${PZ.dif>=0?'abaixo':'acima'} do executado em ${brl(Math.abs(PZ.dif))}`);ico(s,'calendar-clock');
   const nm=PR.map(z=>{const t=z.x.o.id+' · '+z.x.o.nome;return t.length>30?t.slice(0,28)+'…':t});
   hbar(s,{x:0.55,y:Y0,w:6.3,h:HC-0.3,cats:nm,ser:[{name:'Dias (+ ganho · − atraso)',vals:PR.map(z=>z.p.d),cor:T.pri,corF:v=>v<0?T.r:T.pri}],fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v)+' d',labW:2.5,valW:0.6,fs:9.5});
   s.addText('← atraso   ·   ganho →',{x:0.55+2.5,y:Y0+HC-0.28,w:6.3-2.5,h:0.26,fontFace:FONTE,fontSize:9.5,color:T.mut,align:'center',margin:0});
@@ -190,14 +232,14 @@ window.gerarPptx=async function(){
  }
 
  /* 5. gasto x orçamento por obra (R$) */
- s=slide('Obras','Gasto × orçamento por obra (R$)',L.length>11?`As 11 maiores obras de ${L.length} (todas estão na tabela)`:'Valores em reais');
+ s=slide('Obras','Gasto × orçamento por obra (R$)',L.length>11?`As 11 maiores obras de ${L.length} (todas estão na tabela)`:'Valores em reais');ico(s,'hand-coins');
  hbar(s,{x:0.55,y:Y0,w:12.2,h:HC,cats:top.map(nomeCurto),ser:[{name:'Orçamento',vals:top.map(x=>R(x.o.orc)),cor:T.soft2},{name:'Gasto',vals:top.map(x=>R(x.c.gasto)),cor:T.pri}],fmt:v=>brlK(v),labW:3.6,valW:1.1});
 
  /* 6. tabela de obras (paginada) */
  const hdr=[th('Obra'),th('Orçamento','right'),th('Gasto','right'),th('Orç. gasto','right'),th('Saldo','right'),th('Execução','right'),th('Esperado','right'),th('Situação'),th('Prazo','center')];
  const POR=10;
  for(let i=0;i<Lo.length;i+=POR){
-  s=slide('Obras','Situação das obras'+(Lo.length>POR?` (${i+1}–${Math.min(i+POR,Lo.length)} de ${Lo.length})`:''),'Execução física, orçamento gasto, prazo e situação de cada obra');
+  s=slide('Obras','Situação das obras'+(Lo.length>POR?` (${i+1}–${Math.min(i+POR,Lo.length)} de ${Lo.length})`:''),'Execução física, orçamento gasto, prazo e situação de cada obra');ico(s,'clipboard-list');
   const linhas=Lo.slice(i,i+POR).map(({o,c},k)=>{const f={...zb(k),fontSize:10.5};
    return[{text:o.id+' · '+o.nome,options:f},{text:brl(o.orc),options:{...f,align:'right'}},{text:brl(c.gasto),options:{...f,align:'right'}},
     {text:pc(c.consumo,0),options:{...f,align:'right',color:c.consumo>100?T.r:T.dk,bold:c.consumo>100}},{text:brl(c.saldo),options:{...f,align:'right',color:c.saldo<0?T.r:T.dk}},
@@ -210,7 +252,7 @@ window.gerarPptx=async function(){
  const g=new Map();lanc.forEach(l=>g.set(l.grupo||'Outros',(g.get(l.grupo||'Outros')||0)+Number(l.valor||0)));
  const G=[...g.entries()].sort((a,b)=>b[1]-a[1]),gs=G.reduce((a,z)=>a+z[1],0);
  if(G.length){
-  s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} lançamentos: notas e despesas ${brl(somaV(lanc.filter(l=>!ehMed(l))))} + medições ${brl(somaV(lanc.filter(ehMed)))}`);
+  s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} lançamentos: notas e despesas ${brl(somaV(lanc.filter(l=>!ehMed(l))))} + medições ${brl(somaV(lanc.filter(ehMed)))}`);ico(s,'banknote');
   hbar(s,{x:0.55,y:Y0,w:7.3,h:Math.min(HC,G.length*0.62),cats:G.map(z=>z[0]),ser:[{name:'Gasto',vals:G.map(z=>R(z[1])),cor:T.pri}],fmt:v=>brlK(v),labW:1.8,valW:1.1,fs:12.5});
   s.addTable([[th('Grupo'),th('R$','right'),th('%','right')],
    ...G.map(([k,v],i)=>[{text:k,options:zb(i)},{text:brl(v),options:{...zb(i),align:'right'}},{text:pc(gs?v/gs*100:0,0),options:{...zb(i),align:'right'}}])],
@@ -219,21 +261,33 @@ window.gerarPptx=async function(){
 
  /* 8. últimas despesas */
  if(lanc.length){
-  s=slide('Despesas','Últimas despesas','Cada nota ou medição lançada abate do saldo na hora');
+  s=slide('Despesas','Últimas despesas','Cada nota ou medição lançada abate do saldo na hora');ico(s,'receipt');
   s.addTable([[th('Data'),th('Obra'),th('Fornecedor'),th('Item'),th('Grupo'),th('Valor','right')],...lanc.slice(0,11).map((l,i)=>{const f=zb(i);return[{text:fmt(l.data),options:f},{text:l.obra,options:f},{text:l.forn||'',options:f},{text:l.item||'',options:f},{text:l.grupo||'',options:f},{text:brl(l.valor),options:{...f,align:'right',bold:true}}]})],
    {x:0.55,y:Y0,w:12.2,colW:[1.1,1.1,3.0,4.0,1.5,1.5],fontFace:FONTE,fontSize:10.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.36});
  }
 
- /* 9. fotos */
- const F=FOT.filter(f=>OBRAS.some(o=>o.id===f.obra)&&f.src&&!/^data:image\/svg/.test(f.src)).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1).slice(0,8);
- if(F.length){
-  s=slide('Campo','Fotos recentes','Miniaturas · as originais em alta vão no .zip do relatório');
-  const cw=2.88,ch=1.85;
-  for(let i=0;i<F.length;i++){
-   const d=await fotoData(F[i]);if(!d)continue;
-   const x=0.55+(i%4)*(cw+0.22),y=Y0+Math.floor(i/4)*(ch+0.48);
-   s.addImage({data:d,x,y,w:cw,h:ch,sizing:{type:'cover',w:cw,h:ch}});
-   s.addText(`${F[i].obra} · ${fmt(F[i].data)}${F[i].legenda?' · '+F[i].legenda:''}`,{x,y:y+ch+0.04,w:cw,h:0.3,fontFace:FONTE,fontSize:10.5,color:T.mut,margin:0});
+ /* 9. fotos por obra: um slide por local, com os números dela e as fotos (anexadas primeiro) */
+ if(OPT.fotosObra){
+  const temF=f=>f.src&&!/^data:image\/svg/.test(f.src);
+  for(const {o,c} of Lo){
+   const dados=FOT.filter(f=>f.obra===o.id&&temF(f)).sort((a,b)=>(b.data+(b.hora||''))>(a.data+(a.hora||''))?1:-1);
+   const imgs=[];for(const f of (ANEXO[o.id]||[])){const d=await reduzir(f,1600);if(d)imgs.push({d,t:f.name.replace(/\.[^.]+$/,'')})}
+   for(const f of dados){if(imgs.length>=8)break;const d=await fotoData(f);if(d)imgs.push({d,t:`${fmt(f.data)}${f.legenda?' · '+f.legenda:''}`})}
+   if(!imgs.length)continue;
+   const q=PZ.R.find(z=>z.x.o.id===o.id),pz=q?q.p:null;
+   for(let k=0;k<imgs.length;k+=4){
+    s=slide('Obra · '+o.id,o.nome+(k?' (continuação)':''),`${c.status} · prazo ${fmt(o.fim)}${o.local?' · '+o.local:''}`);ico(s,'hard-hat');
+    const kp=[['Orçamento',brl(o.orc)],['Gasto',brl(c.gasto)+' · '+pc(c.consumo,0)],['Execução física',c.avanco+'%'+(c.status==='Em andamento'?' (previsto '+c.esperado+'%)':'')],
+     ['Prazo',pz&&pz.d!=null?habDTxt(pz.d)+(pz.d>0?' adiantada':pz.d<0?' de atraso':''):'sem dado'],['Situação',ST[c.cor]||c.status]];
+    kp.forEach(([r,v],i)=>{const y=Y0+i*0.9;s.addShape(p.ShapeType.roundRect,{x:0.55,y,w:3.5,h:0.78,fill:{color:T.card},line:{color:T.ln},rectRadius:0.08});
+     s.addShape(p.ShapeType.rect,{x:0.55,y:y+0.14,w:0.05,h:0.5,fill:{color:i===3&&pz&&pz.d<0||i===4&&c.cor==='r'?T.r:T.acc},line:{type:'none'}});
+     s.addText(r,{x:0.75,y:y+0.06,w:3.2,h:0.26,fontFace:FONTE,fontSize:10.5,color:T.mut,margin:0});
+     s.addText(v,{x:0.75,y:y+0.32,w:3.2,h:0.38,fontFace:FONTE,fontSize:15,bold:true,color:i===4?(corTx[c.cor]||T.dk):T.dk,margin:0,fit:'shrink'})});
+    const P4=imgs.slice(k,k+4),n4=P4.length,AW=8.6,AH=4.4,cols=n4===1?1:2,rows=n4<=2?1:2,cw=(AW-(cols-1)*0.2)/cols,ch=(AH-rows*0.3-(rows-1)*0.05)/rows;
+    P4.forEach((im,i)=>{const x=4.35+(i%cols)*(cw+0.2),y=Y0+Math.floor(i/cols)*(ch+0.35);
+     s.addImage({data:im.d,x,y,w:cw,h:ch,sizing:{type:'cover',w:cw,h:ch},rounding:false});
+     s.addText(im.t||'',{x,y:y+ch+0.03,w:cw,h:0.26,fontFace:FONTE,fontSize:10,color:T.mut,margin:0})});
+   }
   }
  }
 
@@ -243,5 +297,5 @@ window.gerarPptx=async function(){
  const file=new File([blob],nome,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
  if(isMob()&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:nome});return}catch(e){if(e&&e.name==='AbortError')return}}
  save(blob,nome);toast('PowerPoint pronto: '+nome);
-};
+}
 })();
