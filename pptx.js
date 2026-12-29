@@ -252,7 +252,7 @@ async function gerar(OPT){
  const g=new Map();lanc.forEach(l=>g.set(l.grupo||'Outros',(g.get(l.grupo||'Outros')||0)+Number(l.valor||0)));
  const G=[...g.entries()].sort((a,b)=>b[1]-a[1]),gs=G.reduce((a,z)=>a+z[1],0);
  if(G.length){
-  s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} despesas lançadas`);ico(s,'banknote');
+  s=slide('Despesas','Para onde foi o dinheiro',`${brl(gs)} em ${lanc.length} lançamentos: notas e despesas ${brl(somaV(lanc.filter(l=>!ehMed(l))))} + medições ${brl(somaV(lanc.filter(ehMed)))}`);ico(s,'banknote');
   hbar(s,{x:0.55,y:Y0,w:7.3,h:Math.min(HC,G.length*0.62),cats:G.map(z=>z[0]),ser:[{name:'Gasto',vals:G.map(z=>R(z[1])),cor:T.pri}],fmt:v=>brlK(v),labW:1.8,valW:1.1,fs:12.5});
   s.addTable([[th('Grupo'),th('R$','right'),th('%','right')],
    ...G.map(([k,v],i)=>[{text:k,options:zb(i)},{text:brl(v),options:{...zb(i),align:'right'}},{text:pc(gs?v/gs*100:0,0),options:{...zb(i),align:'right'}}])],
@@ -261,7 +261,7 @@ async function gerar(OPT){
 
  /* 8. últimas despesas */
  if(lanc.length){
-  s=slide('Despesas','Últimas despesas','Cada nota lançada abate do saldo na hora');ico(s,'receipt');
+  s=slide('Despesas','Últimas despesas','Cada nota ou medição lançada abate do saldo na hora');ico(s,'receipt');
   s.addTable([[th('Data'),th('Obra'),th('Fornecedor'),th('Item'),th('Grupo'),th('Valor','right')],...lanc.slice(0,11).map((l,i)=>{const f=zb(i);return[{text:fmt(l.data),options:f},{text:l.obra,options:f},{text:l.forn||'',options:f},{text:l.item||'',options:f},{text:l.grupo||'',options:f},{text:brl(l.valor),options:{...f,align:'right',bold:true}}]})],
    {x:0.55,y:Y0,w:12.2,colW:[1.1,1.1,3.0,4.0,1.5,1.5],fontFace:FONTE,fontSize:10.5,border:{type:'solid',pt:0.5,color:T.ln},rowH:0.36});
  }
