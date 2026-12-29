@@ -167,6 +167,7 @@ function findQr(img){
     const q=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});
     if(q&&q.data) return q.data;
   }
+  if(window.QrExtra){try{return QrExtra.ler(img)}catch(e){}}
   return null;
 }
 function binarize(c){ // adaptive threshold (local mean): handles shadows and faded thermal print
